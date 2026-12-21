@@ -4,7 +4,7 @@
 //! its record. It reads no queue file and takes no lock but a shared one for one read, as
 //! `status` does; it writes nothing.
 use shipmaster_adapter_git::GitCli;
-use shipmaster_adapter_item_files::ItemFiles;
+use shipmaster_adapter_item_files::{ItemFiles, NewFileError};
 use shipmaster_adapter_journal::JournalFiles;
 use shipmaster_core::{
     BASE_BRANCH, ItemError, ItemSource, ItemSpec, MarkBlock, MarkFile, NoItemLocks, QueueProject,
@@ -212,4 +212,133 @@ fn read_mark(
         at_base: at_base.as_deref(),
     };
     ReadyMark::read(&view, id, card, Some(read), BASE_BRANCH, &git)
+}
+
+/// Item 105: what `shipmaster item new` wrote.
+#[derive(Debug, Clone)]
+pub struct ItemNew {
+    project: PathBuf,
+    id: String,
+    file: String,
+    title: String,
+}
+
+impl ItemNew {
+    /// The project's canonical path.
+    pub fn project(&self) -> &Path {
+        &self.project
+    }
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+    /// The new file relative to the project.
+    pub fn file(&self) -> &str {
+        &self.file
+    }
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+    /// The project's path with its control characters dropped (choice 11).
+    fn shown_project(&self) -> String {
+        let path = self.project.display().to_string();
+        path.chars().filter(|c| !c.is_control()).collect()
+    }
+    /// The command of the `Next:` line, each argument quoted (choice 11).
+    pub fn check_command(&self) -> String {
+        let project = self.shown_project();
+        shipmaster_core::PendingCommand::new(&["shipmaster", "item", "check", &project, &self.id])
+            .text()
+    }
+    /// The first line of the text view.
+    pub fn summary(&self) -> String {
+        format!(
+            "shipmaster item new: wrote {} in {}",
+            self.file,
+            self.shown_project()
+        )
+    }
+}
+
+impl std::fmt::Display for ItemNew {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "{}", self.summary())?;
+        write!(
+            f,
+            "Next: fill it in, then run {} to see what it still needs",
+            self.check_command()
+        )
+    }
+}
+
+/// Item 105: whether `slug` is the slug of an item file.
+pub fn is_slug(slug: &str) -> bool {
+    shipmaster_core::is_item_slug(slug)
+}
+
+/// Item 105: writes the new item file of `id` (an item id) with `slug` (a slug) in the folder
+/// `project`, as typed. The order of its refusals is choice 9's.
+pub fn new(
+    project: &str,
+    id: &str,
+    slug: &str,
+    env: &crate::rules::Environment,
+) -> Result<ItemNew, Refusal> {
+    if let Some(refusal) = crate::rules::session_refusal(crate::rules::SessionCommand::ItemNew, env)
+    {
+        return Err(refusal);
+    }
+    let folder = std::fs::canonicalize(project)
+        .ok()
+        .filter(|path| path.is_dir())
+        .ok_or_else(|| {
+            refusal(
+                format!("project {project} is not a folder"),
+                "shipmaster item new writes the item file in the project's folder",
+                "give the path of the project's folder, as for shipmaster run",
+                RefusalCode::ProjectNotFound,
+                project,
+            )
+        })?;
+    let title = shipmaster_core::item_title(slug);
+    let bytes = shipmaster_core::item_template(id, &title);
+    let file = format!("docs/items/item-{id}-{slug}.md");
+    let failed = |reason: String| {
+        refusal(
+            format!("shipmaster item new cannot write {file} in {project}"),
+            &reason,
+            "fix what the Why line says, then run shipmaster item new again",
+            RefusalCode::ItemWriteFailed,
+            project,
+        )
+        .with_arg(refusal_arg::FILE, &file)
+    };
+    match ItemFiles::new(&folder).create(id, slug, bytes.as_bytes()) {
+        Ok(file) => Ok(ItemNew {
+            project: folder,
+            id: id.to_owned(),
+            file,
+            title,
+        }),
+        Err(NewFileError::Taken(files)) => {
+            let files = files.join(", ");
+            Err(refusal(
+                format!("item {id} already has an item file in {project}: {files}"),
+                "shipmaster item new never overwrites a file, and an id must name one file in docs/items",
+                "edit that file, or give an id that has no file in docs/items",
+                RefusalCode::ItemIdTaken,
+                project,
+            )
+            .with_arg(refusal_arg::ITEM, id)
+            .with_arg(refusal_arg::FILES, &files))
+        }
+        Err(NewFileError::NotInside) => Err(failed(
+            "docs/items is not a folder inside the project's folder".to_owned(),
+        )),
+        Err(NewFileError::CreateFolder(e)) => {
+            Err(failed(format!("creating docs/items failed: {e}")))
+        }
+        Err(NewFileError::List(e)) => Err(failed(format!("listing docs/items failed: {e}"))),
+        Err(NewFileError::CreateFile(e)) => Err(failed(format!("creating the file failed: {e}"))),
+        Err(NewFileError::WriteFile(e)) => Err(failed(format!("writing the file failed: {e}"))),
+    }
 }

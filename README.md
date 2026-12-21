@@ -65,10 +65,11 @@ These are the commands `shipmaster` has today. Their lines and exit codes are in
 - `shipmaster watch <file> <project> <id> [--json] [--after=<cursor>] [--limit=<n>] [--follow]` shows the events of an item's agent sessions. It is read-only.
 - `shipmaster close <file> <project> <id>... --from-report|--pr=<number>` records old items as delivered, with their evidence. A person runs it, outside every agent session.
 - `shipmaster item check <project> <id> [--json]` lists what the item file still needs before its RED: each missing part of the ready card and who fills it, and whether the card can be marked ready: the same file on `main`, its anchor on `main`, and an item that has not started, been delivered or closed. It is read-only.
+- `shipmaster item new <project> <id> <slug> [--json]` writes a new item file, `docs/items/item-<id>-<slug>.md`, in the house form, so `shipmaster item check` lists what it still needs. It never overwrites a file, never commits, and does not run inside an agent session.
 - `shipmaster report <project> [<item>] [--json]` prints attempts, fix rounds, time, tokens and known cost per item.
 - `shipmaster --version` prints the version.
 
-Under `--json`, `shipmaster status`, `shipmaster pending`, `shipmaster report`, `shipmaster answer` and `shipmaster item check` print one document on stdout. On a refusal (exit 1) or a usage error (exit 2) it is a `shipmaster-error` document with a stable `code`, and stderr stays empty (spec-04, item 082).
+Under `--json`, `shipmaster status`, `shipmaster pending`, `shipmaster report`, `shipmaster answer`, `shipmaster item check` and `shipmaster item new` print one document on stdout. On a refusal (exit 1) or a usage error (exit 2) it is a `shipmaster-error` document with a stable `code`, and stderr stays empty (spec-04, item 082).
 
 `shipmaster doctor` is in the spec but not delivered yet.
 

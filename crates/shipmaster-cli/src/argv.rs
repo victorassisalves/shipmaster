@@ -40,7 +40,8 @@ pub(crate) fn decode(args: impl IntoIterator<Item = OsString>) -> Result<Vec<Str
         Some("close") if flag => crate::close::usage(),
         Some("start") if flag => crate::start_usage(),
         Some("wait") if flag => crate::wait_usage(),
-        Some("item") if flag => crate::item::usage(json),
+        Some("item") if flag => crate::item::usage_of(item_new(&args[1..]), json),
+        Some("item") if item_new(&args[1..]) => refuse("item new", json, arg),
         Some("item") => refuse("item check", json, arg),
         Some(
             command @ ("run" | "report" | "status" | "queue" | "pending" | "answer" | "close"
@@ -48,6 +49,12 @@ pub(crate) fn decode(args: impl IntoIterator<Item = OsString>) -> Result<Vec<Str
         ) => refuse(command, json, arg),
         _ => crate::usage(),
     })
+}
+
+/// Item 105 choice 12: `item`'s arguments name `item new`.
+fn item_new(args: &[OsString]) -> bool {
+    let bytes: Vec<&[u8]> = args.iter().map(|arg| arg.as_encoded_bytes()).collect();
+    crate::item::is_new(&bytes)
 }
 
 /// `run`'s flags whose value is a path: `--queue=` and `--notify=`.
