@@ -825,3 +825,5 @@ fn read_report(
 
 mod queue_paths;
 pub use queue_paths::QueuePaths;
+mod new_file;
+pub use new_file::NewFileError;

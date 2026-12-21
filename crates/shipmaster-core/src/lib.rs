@@ -352,6 +352,12 @@ pub mod refusal_code {
     pub const ITEM_FILE_MISSING: &str = "item_file_missing";
     /// Item 103: more than one item file for the id.
     pub const ITEM_FILE_AMBIGUOUS: &str = "item_file_ambiguous";
+    /// Item 105: a session may not write a card for a person.
+    pub const ITEM_IN_AGENT_SESSION: &str = "item_in_agent_session";
+    /// Item 105: an entry already takes the requested item id.
+    pub const ITEM_ID_TAKEN: &str = "item_id_taken";
+    /// Item 105: the new item file could not be written.
+    pub const ITEM_WRITE_FAILED: &str = "item_write_failed";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
@@ -384,6 +390,9 @@ pub enum RefusalCode {
     ProjectNotFound,
     ItemFileMissing,
     ItemFileAmbiguous,
+    ItemInAgentSession,
+    ItemIdTaken,
+    ItemWriteFailed,
 }
 impl RefusalCode {
     /// Every code, in the order of `refusal_code`'s constants.
@@ -413,6 +422,9 @@ impl RefusalCode {
         Self::ProjectNotFound,
         Self::ItemFileMissing,
         Self::ItemFileAmbiguous,
+        Self::ItemInAgentSession,
+        Self::ItemIdTaken,
+        Self::ItemWriteFailed,
     ];
     /// The code's name: the `refusal_code` constant of the same name.
     pub fn as_str(self) -> &'static str {
@@ -442,6 +454,9 @@ impl RefusalCode {
             Self::ProjectNotFound => refusal_code::PROJECT_NOT_FOUND,
             Self::ItemFileMissing => refusal_code::ITEM_FILE_MISSING,
             Self::ItemFileAmbiguous => refusal_code::ITEM_FILE_AMBIGUOUS,
+            Self::ItemInAgentSession => refusal_code::ITEM_IN_AGENT_SESSION,
+            Self::ItemIdTaken => refusal_code::ITEM_ID_TAKEN,
+            Self::ItemWriteFailed => refusal_code::ITEM_WRITE_FAILED,
         }
     }
     /// The code named exactly `name`; `None` for any other text, `usage` included.
@@ -3117,3 +3132,5 @@ impl SessionRequest {
 
 mod ready;
 pub use ready::*;
+mod item_new;
+pub use item_new::*;

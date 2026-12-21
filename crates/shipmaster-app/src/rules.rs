@@ -39,6 +39,8 @@ pub enum SessionCommand {
     Close,
     /// Item 143: `shipmaster start`.
     Start,
+    /// Item 105: `shipmaster item new`.
+    ItemNew,
 }
 
 /// The refusal of `command` inside an agent session (items 029, 069 and 073); `None` outside one.
@@ -53,6 +55,7 @@ pub fn session_refusal(command: SessionCommand, env: &Environment) -> Option<Ref
         SessionCommand::Answer => shipmaster_core::pending_answer_session_refusal(marker),
         SessionCommand::Close => shipmaster_core::close_session_refusal(marker),
         SessionCommand::Start => shipmaster_core::start_session_refusal(marker),
+        SessionCommand::ItemNew => shipmaster_core::item_new_session_refusal(marker),
     })
 }
 
