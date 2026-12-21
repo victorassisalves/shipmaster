@@ -22,12 +22,14 @@ pub(crate) fn decode(args: impl IntoIterator<Item = OsString>) -> Result<Vec<Str
     let command = if bad == 0 { None } else { args[0].to_str() };
     let arg = &args[bad];
     let flag = arg.as_encoded_bytes().first() == Some(&b'-');
-    // Item 082: under `--json` of the four commands that take it, usage and the refusal
-    // are the `shipmaster-error` document.
-    let json = matches!(command, Some("report" | "status" | "pending" | "answer"))
-        && args[1..]
-            .iter()
-            .any(|arg| arg.as_encoded_bytes() == b"--json");
+    // Item 082: under `--json` of the commands that take it (item 103 adds `item`), usage
+    // and the refusal are the `shipmaster-error` document.
+    let json = matches!(
+        command,
+        Some("report" | "status" | "pending" | "answer" | "item")
+    ) && args[1..]
+        .iter()
+        .any(|arg| arg.as_encoded_bytes() == b"--json");
     Err(match command {
         Some("run") if flag && !run_path_flag(arg.as_encoded_bytes()) => crate::usage(),
         Some("report") if flag => crate::report_usage(json),
@@ -38,6 +40,8 @@ pub(crate) fn decode(args: impl IntoIterator<Item = OsString>) -> Result<Vec<Str
         Some("close") if flag => crate::close::usage(),
         Some("start") if flag => crate::start_usage(),
         Some("wait") if flag => crate::wait_usage(),
+        Some("item") if flag => crate::item::usage(json),
+        Some("item") => refuse("item check", json, arg),
         Some(
             command @ ("run" | "report" | "status" | "queue" | "pending" | "answer" | "close"
             | "start" | "wait"),
