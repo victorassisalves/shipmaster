@@ -31,8 +31,11 @@ fn every_kind_has_its_frozen_name() {
         code::PROJECT_NOT_FOUND,
         code::ITEM_FILE_MISSING,
         code::ITEM_FILE_AMBIGUOUS,
+        code::ITEM_IN_AGENT_SESSION,
+        code::ITEM_ID_TAKEN,
+        code::ITEM_WRITE_FAILED,
     ];
-    assert_eq!(RefusalCode::ALL.len(), 25);
+    assert_eq!(RefusalCode::ALL.len(), 28);
     assert_eq!(
         RefusalCode::ALL
             .iter()

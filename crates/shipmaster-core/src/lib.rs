@@ -352,6 +352,12 @@ pub mod refusal_code {
     pub const ITEM_FILE_MISSING: &str = "item_file_missing";
     /// Item 103: more than one item file for the id.
     pub const ITEM_FILE_AMBIGUOUS: &str = "item_file_ambiguous";
+    /// Item 105: a session may not write a card for a person.
+    pub const ITEM_IN_AGENT_SESSION: &str = "item_in_agent_session";
+    /// Item 105: an entry already takes the requested item id.
+    pub const ITEM_ID_TAKEN: &str = "item_id_taken";
+    /// Item 105: the new item file could not be written.
+    pub const ITEM_WRITE_FAILED: &str = "item_write_failed";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
