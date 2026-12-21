@@ -1,6 +1,6 @@
 # shipmaster's v1 JSON documents (item 085)
 
-These five files are what `shipmaster` prints on stdout under `--json` for the fixed inputs of `crates/shipmaster-cli/tests/json_snapshots.rs`: `shipmaster-status`, `shipmaster-pending`, `shipmaster-report`, `shipmaster-error` and `shipmaster-answer`, each version 1. The five `shipmaster-watch-*.json` files are what `shipmaster watch --json` prints, version 1, for the fixed inputs of `crates/shipmaster-cli/tests/watch_snapshots.rs`: live, finished, dead, no run and paged (item 117). The desktop app reads these documents, so each file is a contract.
+These five files are what `shipmaster` prints on stdout under `--json` for the fixed inputs of `crates/shipmaster-cli/tests/json_snapshots.rs`: `shipmaster-status`, `shipmaster-pending`, `shipmaster-report`, `shipmaster-error` and `shipmaster-answer`, each version 1. The five `shipmaster-watch-*.json` files are what `shipmaster watch --json` prints, version 1, for the fixed inputs of `crates/shipmaster-cli/tests/watch_snapshots.rs`: live, finished, dead, no run and paged (item 117). `shipmaster-item-check.json` is what `shipmaster item check <project> <id> --json` prints, version 1, for the fixed input of `crates/shipmaster-cli/tests/item_check.rs`: a draft card with eleven gaps (item 103). The desktop app reads these documents, so each file is a contract.
 
 The rule (ADR-012): a v1 document only gains keys. A key is never renamed, removed or given another type, and a value keeps its meaning. Any other change is a new version of the document.
 

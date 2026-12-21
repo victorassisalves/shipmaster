@@ -341,6 +341,9 @@ pub mod refusal_code {
     pub const WATCH_PROJECT_UNKNOWN: &str = "watch_project_unknown";
     /// Item 117: an item's events folder is a link, not a folder, or cannot be listed.
     pub const EVENTS_UNREADABLE: &str = "events_unreadable";
+    pub const PROJECT_NOT_FOUND: &str = "project_not_found";
+    pub const ITEM_FILE_MISSING: &str = "item_file_missing";
+    pub const ITEM_FILE_AMBIGUOUS: &str = "item_file_ambiguous";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }

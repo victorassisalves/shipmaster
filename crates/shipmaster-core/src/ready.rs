@@ -11,6 +11,13 @@ pub enum GapOwner {
     Prep,
 }
 
+impl GapOwner {
+    /// "owner", "pm" or "prep".
+    pub fn code(self) -> &'static str {
+        ""
+    }
+}
+
 /// One missing part of an item file's ready card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -40,6 +47,11 @@ pub enum ReadyGap {
     Adversarial,
 }
 impl ReadyGap {
+    /// The field of a later `shipmaster item set` that fills the part.
+    pub fn field(self) -> Option<&'static str> {
+        None
+    }
+
     /// Every gap, in the order of the table.
     pub const ALL: &'static [ReadyGap] = &[
         Self::Unread,
