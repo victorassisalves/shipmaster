@@ -1,8 +1,29 @@
 {
+  "blocked_by": [
+    {
+      "code": "state_unknown",
+      "text": "shipmaster cannot tell whether item 902 has started: git is not installed or not on PATH"
+    },
+    {
+      "code": "not_ready",
+      "text": "the card has 11 gaps"
+    },
+    {
+      "code": "main_unread",
+      "text": "main cannot be read: git is not installed or not on PATH"
+    }
+  ],
+  "can_mark_ready": false,
   "file": "docs/items/item-902-draft.md",
   "item": "902",
   "item_file_error": null,
   "lane": "behavior",
+  "main": {
+    "base": "main",
+    "error": "git is not installed or not on PATH",
+    "file": null
+  },
+  "notes": [],
   "project": "<root>/project with spaces",
   "ready": {
     "complete": false,
@@ -29,6 +50,8 @@
   "record": {
     "adversarial": null,
     "anchor": null,
+    "anchor_behind": null,
+    "anchor_on_main": null,
     "case_limit": 24,
     "cases": null,
     "line_limit": 1000,
@@ -228,6 +251,7 @@
     "label": null,
     "url": "https://example.invalid/b/2"
   },
+  "state": "missing",
   "text": "shipmaster item check: item 902 is not ready: 11 gaps in docs/items/item-902-draft.md",
   "title": "A person sees every part of the card that is still missing today",
   "version": 1

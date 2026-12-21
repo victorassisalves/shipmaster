@@ -144,16 +144,21 @@ fn a_complete_card_has_no_gap_and_every_part_is_met() {
             .map(String::as_str)
             .collect::<Vec<_>>(),
         [
+            "blocked_by",
+            "can_mark_ready",
             "file",
             "item",
             "item_file_error",
             "lane",
+            "main",
+            "notes",
             "project",
             "ready",
             "record",
             "requirements",
             "schema",
             "source",
+            "state",
             "text",
             "title",
             "version"
@@ -177,7 +182,7 @@ fn a_complete_card_has_no_gap_and_every_part_is_met() {
     );
     assert_eq!(
         v["record"],
-        json!({"anchor":"2dcf887", "result":"passed", "cases":12,"product_lines":400,"adversarial":"a317792","weighted_hundredths":54400,"case_limit":24,"line_limit":1000,"overrun_percent":136})
+        json!({"anchor":"2dcf887", "anchor_on_main":null,"anchor_behind":null, "result":"passed", "cases":12,"product_lines":400,"adversarial":"a317792","weighted_hundredths":54400,"case_limit":24,"line_limit":1000,"overrun_percent":136})
     );
     for r in v["requirements"].as_array().unwrap() {
         assert_eq!(r["met"], true);
@@ -187,13 +192,34 @@ fn a_complete_card_has_no_gap_and_every_part_is_met() {
         assert_eq!(r["field"], expected["field"]);
     }
     let line = format!(
-        "{} item check: item 901 has every part of the ready card in docs/items/item-901-full.md",
+        "{} item check: item 901 has every part of the ready card in docs/items/item-901-full.md, but it cannot be marked ready",
         me!()
     );
     assert_eq!(v["text"], line);
+    assert_eq!(v["state"], "blocked");
+    assert_eq!(v["can_mark_ready"], false);
+    assert_eq!(v["notes"], json!([]));
+    assert_eq!(
+        v["main"],
+        json!({"base":"main","file":null,"error":"git is not installed or not on PATH"})
+    );
+    let blocks = json!([
+        {"code":"state_unknown","text":"shipmaster cannot tell whether item 901 has started: git is not installed or not on PATH"},
+        {"code":"main_unread","text":"main cannot be read: git is not installed or not on PATH"}
+    ]);
+    assert_eq!(v["blocked_by"], blocks);
     let out = check(&c, "901", false);
     success(&out);
-    assert_eq!(text(&out.stdout), format!("{line}\n"));
+    let mut expected = String::new();
+    for block in blocks.as_array().unwrap() {
+        expected += &format!(
+            "blocked: {}: {}\n",
+            block["code"].as_str().unwrap(),
+            block["text"].as_str().unwrap()
+        );
+    }
+    expected += &format!("{line}\n");
+    assert_eq!(text(&out.stdout), expected);
 }
 #[test]
 fn a_mechanical_card_skips_the_parts_of_the_behavior_lane() {
@@ -319,12 +345,25 @@ fn the_text_view_lists_each_gap_with_its_owner_then_one_line() {
             r["gap"].as_str().unwrap()
         );
     }
+    for block in g["blocked_by"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|b| b["code"] != "not_ready")
+    {
+        expected += &format!(
+            "blocked: {}: {}\n",
+            block["code"].as_str().unwrap(),
+            block["text"].as_str().unwrap()
+        );
+    }
     expected += &format!("{}\n", g["text"].as_str().unwrap());
     let out = check(&c, "902", false);
     success(&out);
     assert_eq!(text(&out.stdout), expected);
     let expected = concat!(
         "unread (prep): the item file cannot be read: docs/items/item-903-bad.md: lane `sideways` is neither behavior nor mechanical\n",
+        "blocked: state_unknown: shipmaster cannot tell whether item 903 has started: git is not installed or not on PATH\n",
         me!(),
         " item check: item 903 is not ready: 1 gap in docs/items/item-903-bad.md\n"
     );

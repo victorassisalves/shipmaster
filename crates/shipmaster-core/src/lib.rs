@@ -13,6 +13,9 @@
     reason = "product code returns an error and never panics; tests may (item 075)"
 )]
 
+mod on_main;
+pub use on_main::BaseHistory;
+
 pub mod mask;
 pub mod wait;
 pub use wait::*;

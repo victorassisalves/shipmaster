@@ -1423,3 +1423,13 @@ impl shipmaster_core::DraftTree for GitCli {
         Ok(())
     }
 }
+
+// Item 104 RED: the history port compiles before its implementation.
+impl shipmaster_core::BaseHistory for GitCli {
+    fn has_file(&self, _base: &str, _path: &str) -> Result<bool, ToolError> {
+        Ok(false)
+    }
+    fn commits_after(&self, _base: &str, _anchor: &str) -> Result<Option<u32>, ToolError> {
+        Ok(None)
+    }
+}
