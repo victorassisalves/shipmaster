@@ -653,6 +653,7 @@ pub struct ItemSpec {
     areas: Areas,
     shipped_fix: Option<ShippedFix>,
     card: DiscoveryCard,
+    ready_facts: ReadyFacts,
 }
 impl ItemSpec {
     pub fn new(id: &str, title: &str, lane: Lane, interface: Option<&str>) -> ItemSpec {
@@ -665,6 +666,7 @@ impl ItemSpec {
             areas: Areas::whole(),
             shipped_fix: None,
             card: DiscoveryCard::new(false, false, false, 0),
+            ready_facts: ReadyFacts::default(),
         }
     }
     /// Replaces the card. `ItemSpec::new` sets `DiscoveryCard::new(false, false, false, 0)`.
@@ -3089,3 +3091,6 @@ impl SessionRequest {
         self.input.as_deref()
     }
 }
+
+mod ready;
+pub use ready::*;

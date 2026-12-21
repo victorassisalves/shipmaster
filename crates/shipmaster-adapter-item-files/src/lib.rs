@@ -12,7 +12,8 @@
 )]
 
 use shipmaster_core::{
-    Areas, DiscoveryCard, ItemError, ItemSource, ItemSpec, Lane, ReleaseTag, ReportedAt, ShippedFix,
+    Areas, CardSource, DiscoveryCard, ItemError, ItemSource, ItemSpec, Lane, ReadyFacts,
+    ReleaseTag, ReportedAt, ShippedFix,
 };
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -133,9 +134,14 @@ fn parse(id: &str, text: &str) -> Result<ItemSpec, String> {
         .find_map(|line| line.strip_prefix("# "))
         .ok_or("no `# ` title line")?
         .trim();
-    let title = title.strip_prefix(&format!("Item {id}: ")).unwrap_or(title);
+    let prefixed = title
+        .strip_prefix(&format!("Item {id}: "))
+        .filter(|rest| !rest.trim().is_empty());
+    let title_prefix = prefixed.is_some();
+    let title = prefixed.unwrap_or(title);
 
     let mut lane = Lane::Behavior;
+    let mut lane_line = false;
     let mut fences = Fences::default();
     for line in text.lines() {
         if fences.fenced(line) {
@@ -152,6 +158,7 @@ fn parse(id: &str, text: &str) -> Result<ItemSpec, String> {
                     return Err(format!("lane `{other}` is neither behavior nor mechanical"));
                 }
             };
+            lane_line = true;
             break;
         }
     }
@@ -173,11 +180,26 @@ fn parse(id: &str, text: &str) -> Result<ItemSpec, String> {
         }
     }
     let interface = interface.map(|lines| lines.join("\n").trim().to_owned());
-    let areas = areas(text)?;
+    let (areas, area_names) = areas(text)?;
     let shipped_fix = shipped_fix(text, lane)?;
+    let (card, parts) = card(text);
+    let (choices, fill_markers, gate_section, gate) = ready::facts(text);
+    let facts = ReadyFacts {
+        title_prefix,
+        lane_line,
+        area_names,
+        process: parts.process,
+        criteria_numbers: parts.criteria_numbers,
+        choices,
+        fill_markers,
+        gate_section,
+        gate,
+        source: parts.source,
+    };
     let spec = ItemSpec::new(id, title, lane, interface.as_deref())
         .with_areas(areas)
-        .with_card(card(text));
+        .with_card(card)
+        .with_ready_facts(facts);
     Ok(match shipped_fix {
         Some(fix) => spec.with_shipped_fix(fix),
         None => spec,
@@ -214,35 +236,76 @@ fn bullet_text<'a>(line: &'a str, label: &str) -> Option<&'a str> {
     Some(rest.split_once(':').map_or(rest, |(_, after)| after))
 }
 
-/// Item 052: 1 to 3 ASCII digits, at most one ASCII lowercase letter, `. `, then a character
-/// that is not a space.
-fn is_criterion(line: &str) -> bool {
+/// Item 102: the number at the start of `line`, 1 to 3 ASCII digits and at most one ASCII
+/// lowercase letter, and what follows it. The form of a criterion's and a choice's number.
+fn number_of(line: &str) -> Option<(&str, &str)> {
     let digits = line.len() - line.trim_start_matches(|c: char| c.is_ascii_digit()).len();
     if !(1..=3).contains(&digits) {
-        return false;
+        return None;
     }
-    let rest = &line[digits..];
-    let rest = rest
-        .strip_prefix(|c: char| c.is_ascii_lowercase())
-        .unwrap_or(rest);
+    let letter = line[digits..]
+        .chars()
+        .next()
+        .filter(char::is_ascii_lowercase)
+        .map_or(0, char::len_utf8);
+    Some(line.split_at(digits + letter))
+}
+
+/// Item 052: a number (`number_of`), `. `, then a character that is not a space. Returns the
+/// number.
+fn criterion_number(line: &str) -> Option<&str> {
+    let (number, rest) = number_of(line)?;
     rest.strip_prefix(". ")
         .and_then(|after| after.chars().next())
         .is_some_and(|c| c != ' ')
+        .then_some(number)
 }
 
 fn has_text(text: &str) -> bool {
     text.chars().any(char::is_alphanumeric)
 }
 
-/// Item 052: the discovery card, by the rule of the item's Behavior. Never refuses.
-fn card(text: &str) -> DiscoveryCard {
+/// Item 102: what the card's reader finds beside item 052's card.
+struct CardParts {
+    process: bool,
+    source: Option<CardSource>,
+    criteria_numbers: Vec<String>,
+}
+
+/// A bullet of the discovery card whose text may go on over indented lines.
+#[derive(Clone, Copy)]
+enum Bullet {
+    Problem,
+    Signal,
+    Process,
+}
+
+/// Item 102: a `- Source:` line's url and label; `None` when it has no url.
+fn source(value: &str) -> Option<CardSource> {
+    let (label, url) = value.rsplit_once(" | ").unwrap_or(("", value));
+    let (label, url) = (label.trim(), url.trim());
+    (!url.is_empty()).then(|| CardSource {
+        url: url.to_owned(),
+        label: (!label.is_empty()).then(|| label.to_owned()),
+    })
+}
+
+/// Item 052: the discovery card, by the rule of the item's Behavior, and item 102's parts
+/// read with it. Never refuses.
+fn card(text: &str) -> (DiscoveryCard, CardParts) {
     const PROBLEM: &str = "- Problem";
     const SIGNAL: &str = "- Success signal";
+    const PROCESS: &str = "- Process";
     let mut card_section = Section::NotSeen;
     let mut criteria_section = Section::NotSeen;
     let (mut problem, mut signal, mut criteria) = (false, false, 0u32);
-    // The bullet whose text continues on the following indented lines: true for Problem.
-    let mut bullet: Option<bool> = None;
+    let mut parts = CardParts {
+        process: false,
+        source: None,
+        criteria_numbers: Vec::new(),
+    };
+    // The bullet whose text continues on the following indented lines.
+    let mut bullet: Option<Bullet> = None;
     let mut fences = Fences::default();
     for line in text.lines() {
         if fences.fenced(line) {
@@ -266,33 +329,49 @@ fn card(text: &str) -> DiscoveryCard {
         if card_section == Section::Inside {
             let continues =
                 (line.starts_with(' ') || line.starts_with('\t')) && !line.trim().is_empty();
-            match bullet {
-                Some(is_problem) if continues => {
-                    if has_text(line) {
-                        if is_problem {
-                            problem = true;
-                        } else {
-                            signal = true;
-                        }
+            let mut mark = |kind: Bullet, rest: &str| {
+                if has_text(rest) {
+                    match kind {
+                        Bullet::Problem => problem = true,
+                        Bullet::Signal => signal = true,
+                        Bullet::Process => parts.process = true,
                     }
                 }
+            };
+            match bullet {
+                Some(kind) if continues => mark(kind, line),
                 _ => {
                     bullet = None;
-                    if let Some(rest) = bullet_text(line, PROBLEM) {
-                        problem |= has_text(rest);
-                        bullet = Some(true);
-                    } else if let Some(rest) = bullet_text(line, SIGNAL) {
-                        signal |= has_text(rest);
-                        bullet = Some(false);
+                    for (label, kind) in [
+                        (PROBLEM, Bullet::Problem),
+                        (SIGNAL, Bullet::Signal),
+                        (PROCESS, Bullet::Process),
+                    ] {
+                        if let Some(rest) = bullet_text(line, label) {
+                            mark(kind, rest);
+                            bullet = Some(kind);
+                            break;
+                        }
+                    }
+                    if parts.source.is_none()
+                        && let Some(value) = line.strip_prefix("- Source:")
+                    {
+                        parts.source = source(value);
                     }
                 }
             }
         }
-        if criteria_section == Section::Inside && is_criterion(line) {
+        if criteria_section == Section::Inside
+            && let Some(number) = criterion_number(line)
+        {
             criteria = criteria.saturating_add(1);
+            parts.criteria_numbers.push(number.to_owned());
         }
     }
-    DiscoveryCard::new(card_section != Section::NotSeen, problem, signal, criteria)
+    (
+        DiscoveryCard::new(card_section != Section::NotSeen, problem, signal, criteria),
+        parts,
+    )
 }
 
 /// Item 040: the header's `Fixes release:` and `Reported at:` lines, by the `Area:` rules
@@ -371,8 +450,8 @@ fn shipped_fix(text: &str, lane: Lane) -> Result<Option<ShippedFix>, String> {
 /// Item 023: the header's one `Area:` line, by the `Lane:` rules for position and fences
 /// (one leading byte order mark skipped). No line, or one with no names, holds the whole
 /// project; a second header line, or an invalid name, refuses the file.
-fn areas(text: &str) -> Result<Areas, String> {
-    let mut first: Option<(usize, Areas)> = None;
+fn areas(text: &str) -> Result<(Areas, bool), String> {
+    let mut first: Option<(usize, Areas, bool)> = None;
     let mut fences = Fences::default();
     for (index, line) in text.lines().enumerate() {
         let n = index + 1;
@@ -390,7 +469,7 @@ fn areas(text: &str) -> Result<Areas, String> {
         let Some(value) = line.strip_prefix("Area:") else {
             continue;
         };
-        if let Some((m, _)) = first {
+        if let Some((m, _, _)) = first {
             return Err(format!(
                 "line {n}: a second `Area:` line (the first is line {m})"
             ));
@@ -410,10 +489,13 @@ fn areas(text: &str) -> Result<Areas, String> {
             }
             names.push(lower);
         }
+        let named = !names.is_empty();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        first = Some((n, Areas::named(&names)));
+        first = Some((n, Areas::named(&names), named));
     }
-    Ok(first.map(|(_, areas)| areas).unwrap_or_else(Areas::whole))
+    Ok(first
+        .map(|(_, areas, named)| (areas, named))
+        .unwrap_or_else(|| (Areas::whole(), false)))
 }
 
 /// 1 to 40 of `a`-`z`, `0`-`9`, `-` and `_`, starting with a letter or a digit.
@@ -637,6 +719,7 @@ impl shipmaster_core::PackFiles for ItemFiles {
 
 mod queue_file;
 pub use queue_file::QueueFile;
+mod ready;
 
 /// Item 035: an item file's text read by `load`'s rules, with no file of the project.
 impl shipmaster_core::ItemTexts for ItemFiles {

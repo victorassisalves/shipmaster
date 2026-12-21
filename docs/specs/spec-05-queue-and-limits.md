@@ -85,6 +85,25 @@ Item 052. A project's table in the queue file may set `card_gate = true` (a TOML
 - The queue reads the project checkout's item file, and prints `shipmaster queue: <project> <id> waits: discovery card: <gaps>`, again only when the text changes. When the card is the only reason left and no child runs, it exits 0 with its done line.
 - A child `shipmaster run --queue` (not `--dry-run`) of a gated project checks the file its sessions will read, before its item lock: the checkout's without `--worktree`; with `--worktree` and no item branch, the file at `main` (so a card must be committed). A missing card, a file that cannot be read at `main`, or a branch check that fails is refused in three lines (`shipmaster refused: item <id> has no complete discovery card`), with no item lock, worktree or journal row. A run without `--queue` is never gated.
 
+### The ready card
+
+Item 102 (ADR-013). The item-files adapter reads, from every item file, each part that a RED needs, and the core says which are missing, each with a code, a text and who fills it (the owner, the PM or prep). Fences, headings and bullets follow the discovery card's rules above; the first section with a heading counts, but for the gate.
+
+- The parts, in this order. The rows marked *behavior* are never a gap of a mechanical item.
+  - `unread`: the item file cannot be read. It hides every other part.
+  - `title_missing`, `title_too_long`, `title_is_id`: the first `# ` line is `# Item <id>: <title>`, the title has at most 60 characters, and it does not only repeat the id (the id, `item` and the id, or one word with no space that ends in the id; letter case and punctuation do not count).
+  - `lane`, `area`: a `Lane:` line, and an `Area:` line with a name (`*` counts).
+  - `section`, `problem`, `signal`, `criteria`: the discovery card's gaps, with their texts and rule.
+  - `process`: a `- Process` bullet with text under `## Discovery card`, by the rule of `- Problem`.
+  - `criteria_numbering`: no criterion number written twice under `## Acceptance criteria`.
+  - `choices` (*behavior*): a numbered line under `## Choices`, or a `- choice <n>: <text>` line at column 0.
+  - `frozen_interface` (*behavior*): the interface the sessions get has text.
+  - `placeholders`: no `<fill:` marker up to the next `>` on its line, outside a fence and not right after a backtick.
+  - `gate`, `gate_anchor`, `gate_result`, `gate_lines`, `lines_over`, `gate_cases` (*behavior*), `cases_over` (*behavior*), `adversarial` (*behavior*): a `## Pre-RED gate` section with one `- Anchor: <commit>`, `- Result: passed`, `- Product lines: <n>`, `- Cases: <n>` and `- Adversarial check: <commit>` line, in any order. A commit is 7 to 64 hex digits, a number ASCII digits that fit in 32 bits. A line written twice, also in a second gate section, counts as missing.
+- The limits: a title has at most 60 characters, an item at most 24 cases, and the measured product lines times 1.36 are at most 1,000 (735 pass, 736 do not).
+- The discovery card's optional `- Source: <label> | <url>` bullet is read too; it is never a gap.
+- shipmaster counts these parts and checks none of them: the record is a claim, and no commit is looked up. Nothing waits on the ready card yet, and no command shows it.
+
 ### Running by hand
 
 What a person must watch while the queue runs, from the rules above.
