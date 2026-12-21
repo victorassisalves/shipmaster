@@ -16,6 +16,7 @@ fn the_golden_files_are_the_shipmaster_documents_named_for_their_schema() {
             "README.md",
             "shipmaster-answer.json",
             "shipmaster-error.json",
+            "shipmaster-item-check.json",
             "shipmaster-pending.json",
             "shipmaster-report.json",
             "shipmaster-status.json",

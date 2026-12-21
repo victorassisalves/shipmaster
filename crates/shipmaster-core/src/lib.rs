@@ -341,6 +341,12 @@ pub mod refusal_code {
     pub const WATCH_PROJECT_UNKNOWN: &str = "watch_project_unknown";
     /// Item 117: an item's events folder is a link, not a folder, or cannot be listed.
     pub const EVENTS_UNREADABLE: &str = "events_unreadable";
+    /// Item 103: `item check`'s project is not a folder.
+    pub const PROJECT_NOT_FOUND: &str = "project_not_found";
+    /// Item 103: no item file for the id.
+    pub const ITEM_FILE_MISSING: &str = "item_file_missing";
+    /// Item 103: more than one item file for the id.
+    pub const ITEM_FILE_AMBIGUOUS: &str = "item_file_ambiguous";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
@@ -370,6 +376,9 @@ pub enum RefusalCode {
     CommandDeadline,
     WatchProjectUnknown,
     EventsUnreadable,
+    ProjectNotFound,
+    ItemFileMissing,
+    ItemFileAmbiguous,
 }
 impl RefusalCode {
     /// Every code, in the order of `refusal_code`'s constants.
@@ -396,6 +405,9 @@ impl RefusalCode {
         Self::CommandDeadline,
         Self::WatchProjectUnknown,
         Self::EventsUnreadable,
+        Self::ProjectNotFound,
+        Self::ItemFileMissing,
+        Self::ItemFileAmbiguous,
     ];
     /// The code's name: the `refusal_code` constant of the same name.
     pub fn as_str(self) -> &'static str {
@@ -422,6 +434,9 @@ impl RefusalCode {
             Self::CommandDeadline => refusal_code::COMMAND_DEADLINE,
             Self::WatchProjectUnknown => refusal_code::WATCH_PROJECT_UNKNOWN,
             Self::EventsUnreadable => refusal_code::EVENTS_UNREADABLE,
+            Self::ProjectNotFound => refusal_code::PROJECT_NOT_FOUND,
+            Self::ItemFileMissing => refusal_code::ITEM_FILE_MISSING,
+            Self::ItemFileAmbiguous => refusal_code::ITEM_FILE_AMBIGUOUS,
         }
     }
     /// The code named exactly `name`; `None` for any other text, `usage` included.
@@ -447,9 +462,12 @@ pub mod refusal_arg {
     pub const CHOICE: &str = "choice";
     pub const ACTION: &str = "action";
     pub const ITEM: &str = "item";
+    pub const FILES: &str = "files";
 }
 pub const ERROR_SCHEMA: &str = "shipmaster-error";
 pub const ERROR_VERSION: u32 = 1;
+pub const ITEM_CHECK_SCHEMA: &str = "shipmaster-item-check";
+pub const ITEM_CHECK_VERSION: u32 = 1;
 
 /// A refusal: `<by> refused: <what>`, then `Why: …`, then `Next: …`.
 #[derive(Debug, Clone, PartialEq, Eq)]

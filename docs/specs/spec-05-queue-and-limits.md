@@ -102,7 +102,7 @@ Item 102 (ADR-013). The item-files adapter reads, from every item file, each par
   - `gate`, `gate_anchor`, `gate_result`, `gate_lines`, `lines_over`, `gate_cases` (*behavior*), `cases_over` (*behavior*), `adversarial` (*behavior*): a `## Pre-RED gate` section with one `- Anchor: <commit>`, `- Result: passed`, `- Product lines: <n>`, `- Cases: <n>` and `- Adversarial check: <commit>` line, in any order. A commit is 7 to 64 hex digits, a number ASCII digits that fit in 32 bits. A line written twice, also in a second gate section, counts as missing.
 - The limits: a title has at most 60 characters, an item at most 24 cases, and the measured product lines times 1.36 are at most 1,000 (735 pass, 736 do not).
 - The discovery card's optional `- Source: <label> | <url>` bullet is read too; it is never a gap.
-- shipmaster counts these parts and checks none of them: the record is a claim, and no commit is looked up. Nothing waits on the ready card yet, and no command shows it.
+- shipmaster counts these parts and checks none of them: the record is a claim, and no commit is looked up. Nothing waits on the ready card yet. `shipmaster item check <project> <id>` shows it for one item, and `shipmaster status --json` for each item, from the file in the project's checkout (item 103).
 
 ### Running by hand
 

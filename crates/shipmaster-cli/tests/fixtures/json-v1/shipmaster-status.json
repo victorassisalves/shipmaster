@@ -135,8 +135,27 @@
             "result": "refused"
           },
           "old_layout": false,
+          "ready": {
+            "complete": false,
+            "gaps": [
+              "section",
+              "process",
+              "criteria",
+              "gate",
+              "gate_anchor",
+              "gate_result",
+              "gate_lines"
+            ],
+            "owners": [
+              "owner",
+              "pm",
+              "prep"
+            ],
+            "text": "no ## Discovery card section, no Process bullet with text under ## Discovery card, no numbered line under ## Acceptance criteria, no ## Pre-RED gate section, no single - Anchor: <commit> line under ## Pre-RED gate, no single - Result: passed line under ## Pre-RED gate, no single - Product lines: <n> line under ## Pre-RED gate"
+          },
           "run_lock": null,
           "run_lock_error": null,
+          "source": null,
           "step": null,
           "title": "w",
           "worktree": "<root>/p1.orq/item-901"
@@ -169,8 +188,27 @@
             "result": "wrong_test"
           },
           "old_layout": false,
+          "ready": {
+            "complete": false,
+            "gaps": [
+              "section",
+              "process",
+              "criteria",
+              "gate",
+              "gate_anchor",
+              "gate_result",
+              "gate_lines"
+            ],
+            "owners": [
+              "owner",
+              "pm",
+              "prep"
+            ],
+            "text": "no ## Discovery card section, no Process bullet with text under ## Discovery card, no numbered line under ## Acceptance criteria, no ## Pre-RED gate section, no single - Anchor: <commit> line under ## Pre-RED gate, no single - Result: passed line under ## Pre-RED gate, no single - Product lines: <n> line under ## Pre-RED gate"
+          },
           "run_lock": null,
           "run_lock_error": null,
+          "source": null,
           "step": null,
           "title": "w",
           "worktree": "<root>/p1.orq/item-902"
@@ -197,8 +235,27 @@
           "item_lock_error": null,
           "last_row": null,
           "old_layout": false,
+          "ready": {
+            "complete": false,
+            "gaps": [
+              "section",
+              "process",
+              "criteria",
+              "gate",
+              "gate_anchor",
+              "gate_result",
+              "gate_lines"
+            ],
+            "owners": [
+              "owner",
+              "pm",
+              "prep"
+            ],
+            "text": "no ## Discovery card section, no Process bullet with text under ## Discovery card, no numbered line under ## Acceptance criteria, no ## Pre-RED gate section, no single - Anchor: <commit> line under ## Pre-RED gate, no single - Result: passed line under ## Pre-RED gate, no single - Product lines: <n> line under ## Pre-RED gate"
+          },
           "run_lock": null,
           "run_lock_error": null,
+          "source": null,
           "step": null,
           "title": "w",
           "worktree": null
@@ -229,6 +286,24 @@
           "item_lock_error": null,
           "last_row": null,
           "old_layout": false,
+          "ready": {
+            "complete": false,
+            "gaps": [
+              "section",
+              "process",
+              "criteria",
+              "gate",
+              "gate_anchor",
+              "gate_result",
+              "gate_lines"
+            ],
+            "owners": [
+              "owner",
+              "pm",
+              "prep"
+            ],
+            "text": "no ## Discovery card section, no Process bullet with text under ## Discovery card, no numbered line under ## Acceptance criteria, no ## Pre-RED gate section, no single - Anchor: <commit> line under ## Pre-RED gate, no single - Result: passed line under ## Pre-RED gate, no single - Product lines: <n> line under ## Pre-RED gate"
+          },
           "run_lock": {
             "item": "904",
             "path": "<root>/p1/.git/orq/run.lock",
@@ -236,6 +311,7 @@
             "since": "2026-01-05T10:10:00.000Z"
           },
           "run_lock_error": null,
+          "source": null,
           "step": null,
           "title": "w",
           "worktree": null
@@ -268,8 +344,27 @@
             "result": "ok"
           },
           "old_layout": false,
+          "ready": {
+            "complete": false,
+            "gaps": [
+              "section",
+              "process",
+              "criteria",
+              "gate",
+              "gate_anchor",
+              "gate_result",
+              "gate_lines"
+            ],
+            "owners": [
+              "owner",
+              "pm",
+              "prep"
+            ],
+            "text": "no ## Discovery card section, no Process bullet with text under ## Discovery card, no numbered line under ## Acceptance criteria, no ## Pre-RED gate section, no single - Anchor: <commit> line under ## Pre-RED gate, no single - Result: passed line under ## Pre-RED gate, no single - Product lines: <n> line under ## Pre-RED gate"
+          },
           "run_lock": null,
           "run_lock_error": null,
+          "source": null,
           "step": null,
           "title": "w",
           "worktree": "<root>/p1.orq/item-905"

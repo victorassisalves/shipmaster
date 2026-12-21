@@ -1,6 +1,7 @@
 //! `orq`: the command line entry point (ADR-004). `main` decodes argv and dispatches
 //! `--version`, `run`, `report`, `status`, `queue`, `pending` (in `pending.rs`),
-//! `answer` (in `answer.rs`), `watch` (in `watch.rs`), `close` (in `close.rs`) and `wait`; anything else prints the usage line and exits 2.
+//! `answer` (in `answer.rs`), `watch` (in `watch.rs`), `close` (in `close.rs`), `item check`
+//! (in `item.rs`) and `wait`; anything else prints the usage line and exits 2.
 //!
 //! It reads argv, calls `shipmaster-app`'s use cases, prints their results and picks the exit code
 //! (ADR-012; items 080 and 093 to 097); of this workspace's crates it depends only on
@@ -52,6 +53,7 @@ use std::time::Duration;
 mod answer;
 mod argv;
 mod close;
+mod item;
 mod pending;
 mod watch;
 
@@ -250,7 +252,7 @@ fn once<T>(slot: &mut Option<T>, value: Option<T>) -> Result<(), ()> {
 
 /// An item id as item 024 reads it: 1 to 40 bytes of `a` to `z`, `0` to `9` and `_`, the
 /// first a letter or a digit.
-fn is_item_id(item: &str) -> bool {
+pub(crate) fn is_item_id(item: &str) -> bool {
     let bytes = item.as_bytes();
     (1..=40).contains(&bytes.len())
         && bytes
@@ -431,6 +433,7 @@ fn main() -> ExitCode {
         Some("watch") => watch::watch(&args[1..]),
         Some("close") => close::close(&args[1..]),
         Some("wait") => wait(&args[1..]),
+        Some("item") => item::item(&args[1..]),
         _ => usage(),
     }
 }

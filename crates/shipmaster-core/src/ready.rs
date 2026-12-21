@@ -11,6 +11,17 @@ pub enum GapOwner {
     Prep,
 }
 
+impl GapOwner {
+    /// "owner", "pm" or "prep".
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Owner => "owner",
+            Self::Pm => "pm",
+            Self::Prep => "prep",
+        }
+    }
+}
+
 /// One missing part of an item file's ready card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -40,6 +51,17 @@ pub enum ReadyGap {
     Adversarial,
 }
 impl ReadyGap {
+    /// The field of a later `shipmaster item set` that fills the part.
+    pub fn field(self) -> Option<&'static str> {
+        match self {
+            Self::TitleMissing | Self::TitleTooLong | Self::TitleIsId => Some("title"),
+            Self::Section | Self::Problem => Some("problem"),
+            Self::Signal => Some("success_signal"),
+            Self::Criteria | Self::CriteriaNumbering => Some("criteria"),
+            _ => None,
+        }
+    }
+
     /// Every gap, in the order of the table.
     pub const ALL: &'static [ReadyGap] = &[
         Self::Unread,
@@ -227,6 +249,32 @@ impl ReadyCard {
     pub fn gaps(&self) -> &[ReadyGap] {
         &self.gaps
     }
+    /// The owners of the gaps, each once, sorted by code.
+    pub fn owners(&self) -> Vec<GapOwner> {
+        let mut owners: Vec<GapOwner> = self.gaps.iter().map(|gap| gap.owner()).collect();
+        owners.sort_by_key(|owner| owner.code());
+        owners.dedup();
+        owners
+    }
+    /// Choice 3: whether `spec` has `gap`: `Some(false)` when the card has it, `None` when it
+    /// does not apply or was not judged, else `Some(true)`. `spec` is `None` for an unread file.
+    pub fn met(&self, gap: ReadyGap, spec: Option<&ItemSpec>) -> Option<bool> {
+        if self.gaps.contains(&gap) {
+            return Some(false);
+        }
+        let spec = spec?;
+        let facts = spec.ready_facts();
+        let unjudged = match gap {
+            ReadyGap::TitleTooLong | ReadyGap::TitleIsId => !facts.title_prefix,
+            ReadyGap::Problem | ReadyGap::Signal => {
+                spec.card().gaps().contains(&DiscoveryGap::Section)
+            }
+            ReadyGap::LinesOver => facts.gate.product_lines.is_none(),
+            ReadyGap::CasesOver => facts.gate.cases.is_none(),
+            _ => false,
+        };
+        (applies(gap, Some(spec)) && !unjudged).then_some(true)
+    }
     /// No gap.
     pub fn complete(&self) -> bool {
         self.gaps.is_empty()
@@ -240,6 +288,12 @@ impl ReadyCard {
     pub fn text(&self) -> String {
         self.texts.join(", ")
     }
+}
+
+/// Whether `gap` applies to `spec`: not a part of the behavior lane on a mechanical item.
+/// Every part applies to an unread file (`None`).
+pub fn applies(gap: ReadyGap, spec: Option<&ItemSpec>) -> bool {
+    !(gap.behavior_only() && spec.is_some_and(|spec| spec.lane() != Lane::Behavior))
 }
 
 /// Hundredths as `<whole>.<two digits>`.
@@ -287,15 +341,22 @@ fn gap_text(
             "no Process bullet with text under ## Discovery card",
         ),
         ReadyGap::CriteriaNumbering => {
+            // Choice 13: count each number in one pass, name them in a second one.
             let numbers = &facts.criteria_numbers;
+            let mut seen: std::collections::HashMap<&str, u32> = std::collections::HashMap::new();
+            for n in numbers {
+                *seen.entry(n.as_str()).or_default() += 1;
+            }
+            // Named once, in the order of their first line.
             let mut twice: Vec<&str> = Vec::new();
-            for (i, n) in numbers.iter().enumerate() {
-                if numbers[..i].contains(n) && !twice.contains(&n.as_str()) {
+            for n in numbers {
+                if let Some(count) = seen.get_mut(n.as_str())
+                    && *count > 1
+                {
+                    *count = 0;
                     twice.push(n);
                 }
             }
-            // Named in the order of their first line.
-            twice.sort_by_key(|n| numbers.iter().position(|m| m == n));
             (!twice.is_empty()).then(|| {
                 format!(
                     "criterion numbers appear twice under ## Acceptance criteria: {}",

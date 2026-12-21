@@ -1,5 +1,6 @@
 //! The v1 documents shared by the entry points (item 080). Each function returns the
 //! document as a `serde_json::Value` and prints nothing.
+use crate::item::ItemCheck;
 use serde_json::{Map, Value, json};
 use shipmaster_core::{
     Areas, AttemptEnd, AttemptNumbers, AttemptResult, AttemptStart, ItemHolder, ItemNumbers,
@@ -7,6 +8,7 @@ use shipmaster_core::{
     PendingAnswer, PendingChoice, PendingEntry, PendingMessage, PendingView, Phase, QueueSpec,
     Refusal, RunStep, Sha, SlotKind, SlotState, StatusView, Sums, Tokens, outside_median,
 };
+use shipmaster_core::{CardSource, ItemSpec, Lane, ReadyCard, ReadyGap};
 use std::path::Path;
 
 /// The `shipmaster-error` document of `refusal`, refused by `command` (item 082).
@@ -144,12 +146,87 @@ fn item_status_json(folder: &Path, project: &str, key: &str, item: &ItemStatus) 
         "step": item.step().map(RunStep::name),
         "title": item.title(),
         "last_row": item.rows().last().map_or(Value::Null, row_json),
+        "ready": ready_json(item.ready()),
+        "source": source_json(item.source()),
         "card": {
             "complete": item.card().complete(),
             "criteria": item.card().criteria(),
             "gaps": item.card().gaps().iter().map(|gap| gap.name()).collect::<Vec<_>>(),
             "text": item.card().text(),
         },
+    })
+}
+
+/// Item 103 choice 5: the ready card, the same in `shipmaster-status` and
+/// `shipmaster-item-check`.
+fn ready_json(card: &ReadyCard) -> Value {
+    json!({
+        "complete": card.complete(),
+        "gaps": card.gaps().iter().map(|gap| gap.code()).collect::<Vec<_>>(),
+        "owners": card.owners().iter().map(|owner| owner.code()).collect::<Vec<_>>(),
+        "text": card.text(),
+    })
+}
+
+fn source_json(source: Option<&CardSource>) -> Value {
+    source.map_or(
+        Value::Null,
+        |source| json!({"url": source.url, "label": source.label}),
+    )
+}
+
+/// Item 103: the `shipmaster-item-check` document, version 1.
+pub fn item_check_document(check: &ItemCheck) -> Value {
+    let spec = check.spec();
+    let facts = spec.map(|spec| spec.ready_facts());
+    let gate = facts.map(|facts| &facts.gate);
+    let limits = check.limits();
+    let card = check.card();
+    let requirements: Vec<Value> = ReadyGap::ALL
+        .iter()
+        .map(|&gap| {
+            json!({
+                "applies": shipmaster_core::applies(gap, spec),
+                "code": gap.code(),
+                "field": gap.field(),
+                "gap": card.gap_text(gap),
+                "met": card.met(gap, spec),
+                "owner": gap.owner().code(),
+            })
+        })
+        .collect();
+    let lane = spec
+        .filter(|spec| spec.ready_facts().lane_line)
+        .map(|spec| match spec.lane() {
+            Lane::Behavior => "behavior",
+            Lane::Mechanical => "mechanical",
+        });
+    json!({
+        "schema": shipmaster_core::ITEM_CHECK_SCHEMA,
+        "version": shipmaster_core::ITEM_CHECK_VERSION,
+        "project": check.project().display().to_string(),
+        "item": check.id(),
+        "file": check.file(),
+        "item_file_error": check.item_file_error(),
+        "title": spec.map(ItemSpec::title),
+        "lane": lane,
+        "source": source_json(facts.and_then(|facts| facts.source.as_ref())),
+        "ready": ready_json(card),
+        "record": {
+            "anchor": gate.and_then(|g| g.anchor.as_deref()),
+            "result": gate.and_then(|g| g.result.as_deref()),
+            "cases": gate.and_then(|g| g.cases),
+            "product_lines": gate.and_then(|g| g.product_lines),
+            "adversarial": gate.and_then(|g| g.adversarial.as_deref()),
+            "weighted_hundredths": gate
+                .and_then(|g| g.product_lines)
+                .map(|n| limits.weighted_hundredths(n)),
+            "case_limit": limits.cases,
+            "line_limit": limits.lines,
+            "overrun_percent": limits.overrun_percent,
+        },
+        "requirements": requirements,
+        "text": check.summary(),
     })
 }
 

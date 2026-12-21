@@ -191,6 +191,10 @@ pub struct ItemStatus {
     held_areas: Option<Areas>,
     rows: Vec<JournalRow>,
     card: DiscoveryCard,
+    /// Item 103: the ready card of the checkout's file, judged with the core's limits.
+    ready: ReadyCard,
+    /// Item 103: the card's `- Source:` bullet.
+    source: Option<CardSource>,
     /// Whether its project is gated: only then does `facts` pass the card (item 052).
     card_gate: bool,
     /// Item 065: the journal's merge of this item follows every other non-draft row of it.
@@ -246,6 +250,8 @@ impl ItemStatus {
             held_areas: None,
             rows: Vec::new(),
             card: DiscoveryCard::unread(),
+            ready: ReadyCard::unread(),
+            source: None,
             card_gate: false,
             merged: false,
             closure: None,
@@ -258,6 +264,14 @@ impl ItemStatus {
     /// The item file's card; `DiscoveryCard::unread()` when the file cannot be loaded.
     pub fn card(&self) -> &DiscoveryCard {
         &self.card
+    }
+    /// Item 103: the ready card; `ReadyCard::unread()` when the file cannot be loaded.
+    pub fn ready(&self) -> &ReadyCard {
+        &self.ready
+    }
+    /// Item 103: the card's source, if the file was loaded and has one.
+    pub fn source(&self) -> Option<&CardSource> {
+        self.source.as_ref()
     }
     pub fn id(&self) -> &str {
         &self.id
@@ -641,6 +655,8 @@ fn read_project(
                 Ok(spec) => {
                     item.areas = spec.areas().clone();
                     item.card = spec.card().clone();
+                    item.ready = ReadyCard::judge(&spec, ReadyLimits::default());
+                    item.source = spec.ready_facts().source.clone();
                     item.title = Some(spec.title().to_owned());
                 }
                 Err(e) => item.item_file_error = Some(item_file_error(id, &e)),
