@@ -8,7 +8,7 @@ use shipmaster_core::{
     PendingAnswer, PendingChoice, PendingEntry, PendingMessage, PendingView, Phase, QueueSpec,
     Refusal, RunStep, Sha, SlotKind, SlotState, StatusView, Sums, Tokens, outside_median,
 };
-use shipmaster_core::{CardSource, ItemSpec, Lane, ReadyCard, ReadyGap};
+use shipmaster_core::{CardSource, ItemSpec, Lane, MainFile, MarkBlock, ReadyCard, ReadyGap};
 use std::path::Path;
 
 /// The `shipmaster-error` document of `refusal`, refused by `command` (item 082).
@@ -182,6 +182,7 @@ pub fn item_check_document(check: &ItemCheck) -> Value {
     let gate = facts.map(|facts| &facts.gate);
     let limits = check.limits();
     let card = check.card();
+    let mark = check.mark();
     let requirements: Vec<Value> = ReadyGap::ALL
         .iter()
         .map(|&gap| {
@@ -214,6 +215,8 @@ pub fn item_check_document(check: &ItemCheck) -> Value {
         "ready": ready_json(card),
         "record": {
             "anchor": gate.and_then(|g| g.anchor.as_deref()),
+            "anchor_on_main": mark.anchor_on_main(),
+            "anchor_behind": mark.anchor_behind(),
             "result": gate.and_then(|g| g.result.as_deref()),
             "cases": gate.and_then(|g| g.cases),
             "product_lines": gate.and_then(|g| g.product_lines),
@@ -227,7 +230,20 @@ pub fn item_check_document(check: &ItemCheck) -> Value {
         },
         "requirements": requirements,
         "text": check.summary(),
+        "state": mark.state(),
+        "can_mark_ready": mark.can_mark_ready(),
+        "blocked_by": mark.blocks().iter().map(block_json).collect::<Vec<_>>(),
+        "notes": mark.notes().iter().map(block_json).collect::<Vec<_>>(),
+        "main": {
+            "base": mark.base(),
+            "file": mark.file().map(MainFile::name),
+            "error": mark.error(),
+        },
     })
+}
+
+fn block_json(block: &MarkBlock) -> Value {
+    json!({"code": block.code(), "text": block.text()})
 }
 
 fn slot_json(index: usize, slot: &SlotState) -> Value {

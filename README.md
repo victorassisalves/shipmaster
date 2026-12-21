@@ -64,7 +64,7 @@ These are the commands `shipmaster` has today. Their lines and exit codes are in
 - `shipmaster answer <file> <id> <choice> [--note] [--json]` answers one entry of `shipmaster pending` with `retry` or `hold`, with `test_wrong` or `test_right` for a test that a session reported as wrong, or with `change`, which needs `--note`, for a change to a PR that waits for the merge. With `--note`, every answer but `hold` takes a note from standard input for the next session of the item. With `--json` it prints a `shipmaster-answer` document.
 - `shipmaster watch <file> <project> <id> [--json] [--after=<cursor>] [--limit=<n>] [--follow]` shows the events of an item's agent sessions. It is read-only.
 - `shipmaster close <file> <project> <id>... --from-report|--pr=<number>` records old items as delivered, with their evidence. A person runs it, outside every agent session.
-- `shipmaster item check <project> <id> [--json]` lists what the item file still needs before its RED: each missing part of the ready card and who fills it. It is read-only.
+- `shipmaster item check <project> <id> [--json]` lists what the item file still needs before its RED: each missing part of the ready card and who fills it, and whether the card can be marked ready: the same file on `main`, its anchor on `main`, and an item that has not started, been delivered or closed. It is read-only.
 - `shipmaster report <project> [<item>] [--json]` prints attempts, fix rounds, time, tokens and known cost per item.
 - `shipmaster --version` prints the version.
 

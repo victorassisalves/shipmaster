@@ -14,7 +14,9 @@
 )]
 
 mod on_main;
-pub use on_main::BaseHistory;
+pub use on_main::{BaseHistory, file_at_base};
+mod ready_mark;
+pub use ready_mark::*;
 
 pub mod mask;
 pub mod wait;

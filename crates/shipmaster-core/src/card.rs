@@ -117,8 +117,7 @@ pub fn start_spec(
     let Some(base) = base else {
         return Some(spec);
     };
-    let read = files
-        .file_at(base, &path)
+    let read = crate::file_at_base(files, base, &path)
         .ok()
         .and_then(|text| texts.load_text(&path, &text).ok());
     match read {
