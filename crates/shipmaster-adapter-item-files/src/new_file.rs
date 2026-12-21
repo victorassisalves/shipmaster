@@ -46,10 +46,16 @@ impl ItemFiles {
         for folder in ["docs", ITEMS_DIR] {
             let path = self.project.join(folder);
             match fs::symlink_metadata(&path) {
-                Err(e) if e.kind() == ErrorKind::NotFound => {
-                    fs::create_dir(&path).map_err(NewFileError::CreateFolder)?;
-                    made.push(path);
-                }
+                Err(e) if e.kind() == ErrorKind::NotFound => match fs::create_dir(&path) {
+                    Ok(()) => made.push(path),
+                    // Another call made it in between: it is checked like one that was there.
+                    Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+                        if !self.inside(&path) {
+                            return Err(NewFileError::NotInside);
+                        }
+                    }
+                    Err(e) => return Err(NewFileError::CreateFolder(e)),
+                },
                 Err(e) => return Err(NewFileError::CreateFolder(e)),
                 Ok(_) if !self.inside(&path) => return Err(NewFileError::NotInside),
                 Ok(_) => {}

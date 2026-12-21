@@ -175,7 +175,6 @@ fn source_json(source: Option<&CardSource>) -> Value {
     )
 }
 
-/// Item 103: the `shipmaster-item-check` document, version 1.
 /// Item 105: the `shipmaster-item-new` document.
 pub fn item_new_document(new: &ItemNew) -> Value {
     json!({
@@ -190,6 +189,7 @@ pub fn item_new_document(new: &ItemNew) -> Value {
     })
 }
 
+/// Item 103: the `shipmaster-item-check` document, version 1.
 pub fn item_check_document(check: &ItemCheck) -> Value {
     let spec = check.spec();
     let facts = spec.map(|spec| spec.ready_facts());
