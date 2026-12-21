@@ -32,12 +32,12 @@ pub fn start_areas(
     if vcs.current_branch().is_ok_and(|current| current == branch) {
         return spec.areas().clone();
     }
-    let start = match vcs.branch_exists(&branch) {
-        Ok(true) => branch.as_str(),
-        Ok(false) => base,
+    let read = match vcs.branch_exists(&branch) {
+        Ok(true) => files.file_at(&branch, path),
+        Ok(false) => crate::file_at_base(files, base, path),
         Err(_) => return Areas::whole(),
     };
-    let Ok(text) = files.file_at(start, path) else {
+    let Ok(text) = read else {
         return Areas::whole();
     };
     match texts.load_text(path, &text) {

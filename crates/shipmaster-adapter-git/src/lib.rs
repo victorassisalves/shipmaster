@@ -1423,3 +1423,87 @@ impl shipmaster_core::DraftTree for GitCli {
         Ok(())
     }
 }
+
+/// Item 104: the history of a local base branch, for `shipmaster item check`. It writes
+/// nothing.
+impl shipmaster_core::BaseHistory for GitCli {
+    fn has_file(&self, base: &str, path: &str) -> Result<bool, ToolError> {
+        const WHAT: &str = "git ls-tree";
+        // As `file_at`: a path outside the project is refused before git runs.
+        if path.is_empty()
+            || path.starts_with('/')
+            || path.split('/').any(|part| part == "." || part == "..")
+        {
+            return Err(ToolError::Failed {
+                what: WHAT.into(),
+                detail: format!("path \"{}\" is not inside the project", path.escape_debug()),
+            });
+        }
+        let tree = format!("refs/heads/{base}");
+        let stdout = self.stdout(WHAT, &["ls-tree", "-z", "--full-tree", &tree, "--", path])?;
+        // `<mode> SP <type> SP <object> TAB <name>`, each entry ended by NUL.
+        Ok(stdout.split(|byte| *byte == 0).any(|entry| {
+            let entry = String::from_utf8_lossy(entry);
+            entry
+                .split_once('\t')
+                .is_some_and(|(head, name)| name == path && head.split(' ').nth(1) == Some("blob"))
+        }))
+    }
+
+    fn commits_after(&self, base: &str, anchor: &str) -> Result<Option<u32>, ToolError> {
+        // Only 7 to 64 hex digits reach git, so no argument can start with `-`.
+        if !(7..=64).contains(&anchor.len()) || !anchor.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Ok(None);
+        }
+        let what = "git rev-parse";
+        let object = format!("{anchor}^{{commit}}");
+        let output = self.run(what, &["rev-parse", "--verify", "--quiet", &object])?;
+        let commit = match output.status.code() {
+            Some(0) => String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+            Some(1) => return Ok(None),
+            _ => {
+                return Err(ToolError::Failed {
+                    what: what.into(),
+                    detail: ended(&output),
+                });
+            }
+        };
+        if !(7..=64).contains(&commit.len()) || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Ok(None);
+        }
+        let tip = format!("refs/heads/{base}");
+        let what = "git merge-base";
+        let output = self.run(what, &["merge-base", "--is-ancestor", &commit, &tip])?;
+        match output.status.code() {
+            Some(0) => {}
+            Some(1) => return Ok(None),
+            _ => {
+                return Err(ToolError::Failed {
+                    what: what.into(),
+                    detail: ended(&output),
+                });
+            }
+        }
+        let what = "git rev-list";
+        let range = format!("{commit}..{tip}");
+        let stdout = self.stdout(
+            what,
+            &[
+                "rev-list",
+                "--count",
+                &range,
+                "--",
+                ":(top)",
+                ":(top,exclude)docs",
+            ],
+        )?;
+        let text = String::from_utf8_lossy(&stdout);
+        text.trim()
+            .parse::<u32>()
+            .map(Some)
+            .map_err(|_| ToolError::Failed {
+                what: what.into(),
+                detail: format!("git printed no count: {}", text.trim()),
+            })
+    }
+}
