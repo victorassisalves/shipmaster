@@ -1,12 +1,141 @@
 //! Find a listed queue for a working directory (item 142): `status` and `pending` with no
 //! file read the person's list, `<home>/.shipmaster/queues`, and use the one listed file
 //! that names the project of the working directory. `shipmaster queue` writes the list.
+//! Item 153: before the list, the installation queue, `<data>/queue/queue.toml` in
+//! Shipmaster's data folder.
 use crate::rules::Environment;
 use shipmaster_adapter_item_files::{QueueFile, QueuePaths};
-use shipmaster_core::{QueueSource, QueueSpec, Refusal, ToolError};
+use shipmaster_core::{QueueSource, QueueSpec, Refusal, RefusalCode, ToolError, refusal_arg};
+use shipmaster_platform::DataRule;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// Values supplied by the entry point for installation discovery (item 153).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HomeVars {
+    pub shipmaster_home: Option<OsString>,
+    pub home: Option<OsString>,
+    pub xdg_data_home: Option<OsString>,
+}
+
+/// Item 153: Shipmaster's data folder (ADR-018 decision 2): `SHIPMASTER_HOME` as given when
+/// it is set, refused when it is not an absolute path; else none on Windows (refused), none
+/// with no usable home, and the platform's folder under the home folder.
+pub fn data_folder(rule: DataRule, vars: &HomeVars) -> Result<Option<PathBuf>, Refusal> {
+    if let Some(value) = &vars.shipmaster_home {
+        let path = PathBuf::from(value);
+        if path.is_absolute() {
+            return Ok(Some(path));
+        }
+        let shown = clean(&value.to_string_lossy());
+        return Err(Refusal::new(
+            "shipmaster",
+            &format!("SHIPMASTER_HOME is \"{shown}\", not an absolute path"),
+            "shipmaster finds its installation queue in the folder SHIPMASTER_HOME names, and never in another folder when the value is wrong",
+            "set SHIPMASTER_HOME to an absolute path, or unset it; or give the queue file's path on the command line",
+        )
+        .with_kind(RefusalCode::InstallationHomeInvalid)
+        .with_arg(refusal_arg::PATH, &shown));
+    }
+    if rule == DataRule::Windows {
+        return Err(Refusal::new(
+            "shipmaster",
+            "shipmaster has no data folder on this system",
+            shipmaster_platform::UNSUPPORTED,
+            "run shipmaster in WSL, or set SHIPMASTER_HOME to an absolute path; or give the queue file's path on the command line",
+        )
+        .with_kind(RefusalCode::InstallationHomeInvalid));
+    }
+    let Some(home) = home_folder(vars.home.clone()) else {
+        return Ok(None);
+    };
+    Ok(Some(match rule {
+        DataRule::MacOs => home.join("Library/Application Support/Shipmaster"),
+        _ => match vars.xdg_data_home.as_ref().map(PathBuf::from) {
+            Some(xdg) if xdg.is_absolute() => xdg.join("shipmaster"),
+            _ => home.join(".local/share/shipmaster"),
+        },
+    }))
+}
+
+/// Item 153: the installation queue in `data`, `<data>/queue/queue.toml`, when it is there.
+/// Each of the data folder, `queue` and the file is read without following a link (choice
+/// 5): missing is no installation queue; a link, another kind or a failed read is refused.
+pub fn installation_file(data: &Path) -> Result<Option<PathBuf>, Refusal> {
+    // Choice 5: a last `/`, `.` parts and `//` dropped, so no link is followed through them.
+    let data: PathBuf = data.components().collect();
+    let queue = data.join("queue");
+    let file = queue.join("queue.toml");
+    for (path, folder) in [(&data, true), (&queue, true), (&file, false)] {
+        let why = match fs::symlink_metadata(path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => format!("cannot read {}: {error}", path.display()),
+            Ok(meta) if meta.file_type().is_symlink() => {
+                format!("{} is a symlink", path.display())
+            }
+            Ok(meta) if folder && !meta.is_dir() => format!("{} is not a folder", path.display()),
+            Ok(meta) if !folder && !meta.is_file() => {
+                format!("{} is not a regular file", path.display())
+            }
+            Ok(_) => continue,
+        };
+        return Err(Refusal::new(
+            "shipmaster",
+            &format!(
+                "the installation queue {} cannot be used",
+                clean(&file.display().to_string())
+            ),
+            &clean(&why),
+            "fix what the Why line says, or set SHIPMASTER_HOME to another folder; or give the queue file's path on the command line",
+        )
+        .with_kind(RefusalCode::InstallationHomeInvalid)
+        .with_arg(refusal_arg::PATH, &clean(&path.display().to_string())));
+    }
+    Ok(Some(file))
+}
+
+/// Item 153: the queue file a command given no file reads, and whether it is the
+/// installation queue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundQueue {
+    pub file: PathBuf,
+    pub installation: bool,
+}
+
+/// Item 153: the queue file of `command` with no file given (ADR-018 decision 4): `Ok(None)`
+/// inside an agent session, before anything is read; else the installation queue when it
+/// is there; else, when `list` is true, item 142's listed file (`queue_file`).
+pub fn queue_for(
+    command: &str,
+    rule: DataRule,
+    vars: &HomeVars,
+    cwd: &Path,
+    env: &Environment,
+    list: bool,
+) -> Result<Option<FoundQueue>, Refusal> {
+    if env.agent_session {
+        return Ok(None);
+    }
+    if let Some(data) = data_folder(rule, vars)?
+        && let Some(file) = installation_file(&data)?
+    {
+        return Ok(Some(FoundQueue {
+            file,
+            installation: true,
+        }));
+    }
+    if !list {
+        return Ok(None);
+    }
+    let home = home_folder(vars.home.clone());
+    Ok(
+        queue_file(command, home.as_deref(), cwd, env)?.map(|file| FoundQueue {
+            file,
+            installation: false,
+        }),
+    )
+}
 
 /// The home folder: `HOME` when it is an absolute path of an existing folder; else none,
 /// and there is no list.

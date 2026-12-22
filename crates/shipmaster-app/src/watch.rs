@@ -5,7 +5,9 @@ use crate::read::read_queue;
 use serde_json::{Value, json};
 use shipmaster_adapter_agent::events::{ItemEvents, SessionSeen};
 use shipmaster_adapter_journal::ItemLockFiles;
-use shipmaster_core::{ItemLocks, Refusal, RefusalCode, Timestamp, ToolError, refusal_arg as arg};
+use shipmaster_core::{
+    ItemLocks, Refusal, RefusalCode, Timestamp, ToolError, pending_shell_quote, refusal_arg as arg,
+};
 use std::{path::Path, time::Duration};
 
 /// Item 117: the events a page holds when `--limit` is not given.
@@ -52,6 +54,19 @@ pub fn watch(
     after: u64,
     limit: usize,
 ) -> Result<WatchPage, Refusal> {
+    watch_at(file, false, project, item, after, limit)
+}
+
+/// `watch` of `file`; `installation`: the installation queue, whose texts name no file and
+/// quote the paths under its folder (item 153).
+pub fn watch_at(
+    file: &Path,
+    installation: bool,
+    project: &str,
+    item: &str,
+    after: u64,
+    limit: usize,
+) -> Result<WatchPage, Refusal> {
     let spec = read_queue(file)?;
     let f = shown(file);
     if !spec.projects().iter().any(|p| p.name() == project) {
@@ -83,6 +98,11 @@ pub fn watch(
         .and_then(|s| s.holder())
         .map(|h| h.since());
     let key = format!("{project}-{item}");
+    let events = if installation {
+        pending_shell_quote(&format!("{}/events/{key}", folder.display()))
+    } else {
+        format!("{f}.orq/events/{key}")
+    };
     let page = ItemEvents::new(&folder, &key)
         .read(after, limit.clamp(1, WATCH_LIMIT_MAX))
         .map_err(|e| {
@@ -95,7 +115,7 @@ pub fn watch(
                 &format!("the events of {project} {item} in {f} cannot be read"),
                 &why,
                 &format!(
-                    "check {f}.orq/events/{key}: shipmaster writes it during a --queue run and never follows a link there"
+                    "check {events}: shipmaster writes it during a --queue run and never follows a link there"
                 ),
             )
             .with_kind(RefusalCode::EventsUnreadable)
@@ -159,9 +179,21 @@ pub fn follow(
     after: u64,
     emit: &mut dyn FnMut(&Value) -> bool,
 ) -> Result<(), Refusal> {
+    follow_at(file, false, project, item, after, emit)
+}
+
+/// `follow` of `file`; `installation` as `watch_at` takes it (item 153).
+pub fn follow_at(
+    file: &Path,
+    installation: bool,
+    project: &str,
+    item: &str,
+    after: u64,
+    emit: &mut dyn FnMut(&Value) -> bool,
+) -> Result<(), Refusal> {
     let mut after = after;
     loop {
-        let page = watch(file, project, item, after, WATCH_LIMIT_MAX)?;
+        let page = watch_at(file, installation, project, item, after, WATCH_LIMIT_MAX)?;
         for event in &page.events {
             if !emit(event) {
                 return Ok(());
@@ -183,6 +215,17 @@ pub fn follow(
 
 /// Item 117: the human view of `page` (not a contract).
 pub fn watch_text(file: &Path, project: &str, item: &str, page: &WatchPage) -> String {
+    watch_text_at(file, false, project, item, page)
+}
+
+/// `watch_text` of `file`; `installation`: its `more` line names no file (item 153).
+pub fn watch_text_at(
+    file: &Path,
+    installation: bool,
+    project: &str,
+    item: &str,
+    page: &WatchPage,
+) -> String {
     let live = if page.live { "live" } else { "not live" };
     let mut lines = vec![format!("shipmaster watch {project} {item}: {live}")];
     if let Some(seq) = page.dropped_before {
@@ -203,9 +246,13 @@ pub fn watch_text(file: &Path, project: &str, item: &str, page: &WatchPage) -> S
         lines.push("no events".into());
     }
     if page.more {
+        let file = if installation {
+            String::new()
+        } else {
+            format!("{} ", shown(file))
+        };
         lines.push(format!(
-            "more: shipmaster watch {} {project} {item} --after={}",
-            shown(file),
+            "more: shipmaster watch {file}{project} {item} --after={}",
             page.next
         ));
     }

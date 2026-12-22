@@ -244,12 +244,30 @@ impl Texts<'_> {
         self.seen.view.folder().display().to_string()
     }
     fn log(&self) -> String {
-        format!(
+        self.path(format!(
             "{}/logs/{}-{}.log",
             self.folder(),
             self.request.project,
             self.request.item
-        )
+        ))
+    }
+    /// Item 153: a path under the queue's folder as an instruction shows it, quoted for the
+    /// installation queue.
+    fn path(&self, path: String) -> String {
+        if self.seen.view.installation() {
+            pending_shell_quote(&path)
+        } else {
+            path
+        }
+    }
+    /// Item 153: `shipmaster <command> <file>`, with no file for the installation queue.
+    fn with_file(&self, command: &str) -> String {
+        let file = self.file();
+        if self.seen.view.installation() {
+            self.command(&[command])
+        } else {
+            self.command(&[command, &file])
+        }
     }
     fn command(&self, args: &[&str]) -> String {
         let mut argv = vec!["shipmaster"];
@@ -319,7 +337,7 @@ impl Texts<'_> {
     }
     fn needs(&self, what: &str) -> Waited {
         let file = self.file();
-        let pending = self.command(&["pending", &file]);
+        let pending = self.with_file("pending");
         let named = self.seen.entry.is_none_or(StatusEntry::listed);
         let next = if named {
             format!("{pending} shows the evidence and what to do")
@@ -336,7 +354,7 @@ impl Texts<'_> {
     fn stopped(&self, queue: bool, other: bool) -> Waited {
         let file = self.file();
         let start = self.command(&["start", &file]);
-        let queue_log = format!("{}/queue.log", self.folder());
+        let queue_log = self.path(format!("{}/queue.log", self.folder()));
         let log = self.log();
         let reason = self.seen.entry.and_then(StatusEntry::reason);
         let cause = match (queue, other) {
@@ -363,7 +381,7 @@ impl Texts<'_> {
         } else {
             format!(
                 "{} shows what is in progress; if that can start, run {start} ({queue_log} says why when it does not); if not, finish or clear it first",
-                self.command(&["status", &file])
+                self.with_file("status")
             )
         };
         let first = format!("{}: stopped: {}; {cause}", self.head(), self.status());

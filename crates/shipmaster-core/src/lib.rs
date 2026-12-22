@@ -358,6 +358,9 @@ pub mod refusal_code {
     pub const ITEM_ID_TAKEN: &str = "item_id_taken";
     /// Item 105: the new item file could not be written.
     pub const ITEM_WRITE_FAILED: &str = "item_write_failed";
+    /// Item 153: `SHIPMASTER_HOME` is not an absolute path, or the installation queue's place
+    /// is a link or not of its kind.
+    pub const INSTALLATION_HOME_INVALID: &str = "installation_home_invalid";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
@@ -393,6 +396,7 @@ pub enum RefusalCode {
     ItemInAgentSession,
     ItemIdTaken,
     ItemWriteFailed,
+    InstallationHomeInvalid,
 }
 impl RefusalCode {
     /// Every code, in the order of `refusal_code`'s constants.
@@ -425,6 +429,7 @@ impl RefusalCode {
         Self::ItemInAgentSession,
         Self::ItemIdTaken,
         Self::ItemWriteFailed,
+        Self::InstallationHomeInvalid,
     ];
     /// The code's name: the `refusal_code` constant of the same name.
     pub fn as_str(self) -> &'static str {
@@ -457,6 +462,7 @@ impl RefusalCode {
             Self::ItemInAgentSession => refusal_code::ITEM_IN_AGENT_SESSION,
             Self::ItemIdTaken => refusal_code::ITEM_ID_TAKEN,
             Self::ItemWriteFailed => refusal_code::ITEM_WRITE_FAILED,
+            Self::InstallationHomeInvalid => refusal_code::INSTALLATION_HOME_INVALID,
         }
     }
     /// The code named exactly `name`; `None` for any other text, `usage` included.

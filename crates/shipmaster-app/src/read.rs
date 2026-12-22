@@ -48,10 +48,27 @@ pub(crate) fn read_queue(file: &Path) -> Result<QueueSpec, Refusal> {
         .map_err(|refused| refused.refusal().clone())
 }
 
+/// Item 153: the queue file read as `read_queue` reads it, marked as the installation queue
+/// when `installation` is true.
+pub(crate) fn read_queue_at(file: &Path, installation: bool) -> Result<QueueSpec, Refusal> {
+    let spec = read_queue(file)?;
+    Ok(if installation {
+        spec.at_installation()
+    } else {
+        spec
+    })
+}
+
 /// `orq status <file>` (item 028): reads without writing, takes no lock a run waits for,
 /// never fetches.
 pub fn status(file: &Path) -> Result<QueueRead, Refusal> {
-    let spec = read_queue(file)?;
+    status_at(file, false)
+}
+
+/// `status` of `file`; `installation`: the installation queue, whose texts name no file
+/// (item 153).
+pub fn status_at(file: &Path, installation: bool) -> Result<QueueRead, Refusal> {
+    let spec = read_queue_at(file, installation)?;
     // Item 149: the answers are read once; the view and the messages use the same list.
     let answers = read_answers(&spec);
     let view = queue_view_with(&spec, &answers).with_messages(&answers);
@@ -60,7 +77,13 @@ pub fn status(file: &Path) -> Result<QueueRead, Refusal> {
 
 /// `orq pending <file>` (item 053); `program` is the `orq` the view's commands name.
 pub fn pending(file: &Path, program: &Path) -> Result<PendingView, Refusal> {
-    let spec = read_queue(file)?;
+    pending_at(file, false, program)
+}
+
+/// `pending` of `file`; `installation`: the installation queue, whose texts name no file
+/// (item 153).
+pub fn pending_at(file: &Path, installation: bool, program: &Path) -> Result<PendingView, Refusal> {
+    let spec = read_queue_at(file, installation)?;
     let view = queue_view(&spec);
     let mut pending = pending_view(&spec, &view, &EvidenceFiles, program);
     // Item 138: one `shipcraft report --json` per project with an entry to look up; any

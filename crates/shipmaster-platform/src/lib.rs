@@ -31,6 +31,25 @@ use std::{
     process::Stdio,
 };
 
+/// The platform rule for the installation data folder (item 153).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DataRule {
+    MacOs,
+    Xdg,
+    Windows,
+}
+
+/// `MacOs` on macOS, `Xdg` on every other Unix, `Windows` elsewhere.
+pub fn data_rule() -> DataRule {
+    if cfg!(target_os = "macos") {
+        DataRule::MacOs
+    } else if cfg!(unix) {
+        DataRule::Xdg
+    } else {
+        DataRule::Windows
+    }
+}
+
 /// The text of every refusal on Windows before ADR-011's stage 2.
 pub const UNSUPPORTED: &str = "not supported on Windows yet; use WSL";
 

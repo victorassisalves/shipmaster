@@ -20,10 +20,10 @@ pub(crate) fn pending(args: &[String]) -> ExitCode {
             positional.push(arg.as_str());
         }
     }
-    let file = match positional[..] {
-        [file] => PathBuf::from(file),
-        [] => match crate::listed_file("pending", json) {
-            Ok(Some(file)) => file,
+    let (file, installation) = match positional[..] {
+        [file] => (PathBuf::from(file), false),
+        [] => match crate::found_file("pending", json, true) {
+            Ok(Some(found)) => (found.file, found.installation),
             Ok(None) => return usage(json),
             Err(code) => return code,
         },
@@ -32,7 +32,7 @@ pub(crate) fn pending(args: &[String]) -> ExitCode {
     let program = std::env::current_exe()
         .and_then(std::fs::canonicalize)
         .unwrap_or_else(|_| PathBuf::from("shipmaster"));
-    let pending = match shipmaster_app::read::pending(&file, &program) {
+    let pending = match shipmaster_app::read::pending_at(&file, installation, &program) {
         Ok(pending) => pending,
         Err(refusal) => return crate::refuse("pending", json, &refusal),
     };
