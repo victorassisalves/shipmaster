@@ -26,14 +26,19 @@ if [ "${SHIPCRAFT_STEP:-}" = hook ] && [ -n "${SHIPCRAFT_FILES:-}" ] && [ -f "$S
       n = split(f, a, "/")
       if (n != 4 || a[1] != "crates" || a[3] != "tests" || a[4] !~ /^[A-Za-z0-9_-]+\.rs$/) { bad = 1; exit }
       sub(/\.rs$/, "", a[4]); k = a[2] " " a[4]
-      if (!(k in seen)) { seen[k] = 1; printf " -p %s --test %s", a[2], a[4] } }
-    END { if (bad) print "FULL" }')
+      if (!(k in seen)) { seen[k] = 1; args = args " -p " a[2] " --test " a[4]
+        expr = expr (expr == "" ? "" : " | ") "binary_id(" a[2] "::" a[4] ")" } }
+    END { if (bad) print "FULL"; else print args "\n" expr }')
   case $sel in *FULL*) sel="" ;; esac
 fi
 if [ -n "$sel" ]; then
-  echo "test-junit: SHIPCRAFT_FILES selects:$sel" >&2
+  # -p and --test build each package's named binaries; -E runs only the locked pairs,
+  # since cargo would also take a binary of the same name from another package.
+  args=$(printf '%s\n' "$sel" | sed -n 1p)
+  expr=$(printf '%s\n' "$sel" | sed -n 2p)
+  echo "test-junit: SHIPCRAFT_FILES selects:$args -E '$expr'" >&2
   # shellcheck disable=SC2086
-  cargo nextest run $sel --profile shipcraft "$@"
+  cargo nextest run $args -E "$expr" --profile shipcraft "$@"
 else
   cargo nextest run --workspace --profile shipcraft "$@"
 fi
