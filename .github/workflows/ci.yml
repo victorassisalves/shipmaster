@@ -5,13 +5,19 @@ on:
   pull_request:
   push:
     branches: [main]
+  # test-macos runs after each merge and once a night (see the test-macos job).
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # A new push to a PR cancels its older run. Runs on main are not cancelled, so the
+  # macOS run after each merge always finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -31,17 +37,37 @@ jobs:
   test:
     # Includes the architecture tests (crates/shipmaster-arch).
     # macOS and Linux are fully supported and run the whole suite (ADR-011).
-    # The Linux job keeps the check name `test`; macOS reports `test-macos`.
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            name: test
-          - os: macos-latest
-            name: test-macos
-    runs-on: ${{ matrix.os }}
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@nextest
+      # The fixtures turn git's auto-maintenance off in each repository they
+      # create (item 086): on the macOS runner its .git/objects/maintenance.lock
+      # came and went while the shipmaster-cli status tests compared folder snapshots.
+      # This machine-wide setting stays as a second layer, for a repository a
+      # fixture makes some other way (item 086, choice 7). It is system-wide
+      # because the fixtures replace HOME and drop GIT_*.
+      - name: Turn off git auto-maintenance
+        run: |
+          git=$(command -v git)
+          "$git" config --system maintenance.auto false || sudo "$git" config --system maintenance.auto false
+          "$git" config --show-origin --get maintenance.auto
+      - name: Test
+        run: cargo nextest run --workspace --locked --profile shipcraft
+
+  test-macos:
+    # 2026-12-22, owner's decision (POC-058): test-macos is out of the `suite` gate for a
+    # window of 20 merged PRs or two weeks, while the test that makes it hit the 15-minute
+    # timeout is found. It runs after each merge to main, nightly, and by hand; not on PRs.
+    # Revert: run it on pull_request again and add it back to `suite`'s needs (docs/github-ci.md).
+    name: test-macos
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -101,5 +127,5 @@ jobs:
           WINDOWS: ${{ needs['windows-core'].result }}
         run: |
           [ "$LINT" = success ] || { echo "lint: $LINT"; exit 1; }
-          [ "$TEST" = success ] || { echo "test/test-macos: $TEST"; exit 1; }
+          [ "$TEST" = success ] || { echo "test: $TEST"; exit 1; }
           [ "$WINDOWS" = success ] || { echo "windows-core: $WINDOWS"; exit 1; }
