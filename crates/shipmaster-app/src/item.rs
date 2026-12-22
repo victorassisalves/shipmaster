@@ -7,9 +7,9 @@ use shipmaster_adapter_git::GitCli;
 use shipmaster_adapter_item_files::{ItemFiles, NewFileError};
 use shipmaster_adapter_journal::JournalFiles;
 use shipmaster_core::{
-    BASE_BRANCH, ItemError, ItemSource, ItemSpec, MarkBlock, MarkFile, NoItemLocks, QueueProject,
-    ReadyCard, ReadyGap, ReadyLimits, ReadyMark, Refusal, RefusalCode, StatusPorts, file_at_base,
-    gather_project, refusal_arg,
+    BASE_BRANCH, ItemError, ItemLocks, ItemSource, ItemSpec, MarkBlock, MarkFile, NoItemLocks,
+    QueueProject, ReadyCard, ReadyGap, ReadyLimits, ReadyMark, Refusal, RefusalCode, StatusPorts,
+    file_at_base, gather_project, refusal_arg,
 };
 use std::path::{Path, PathBuf};
 
@@ -168,7 +168,9 @@ pub fn check(project: &str, id: &str) -> Result<ItemCheck, Refusal> {
         Some(spec) => ReadyCard::judge(spec, limits),
         None => ReadyCard::unread(),
     };
-    let mark = read_mark(&folder, id, &file, spec.as_ref(), &card);
+    // Choice 5 (item 154): the folder alone, as a nameless project, and no item lock.
+    let project = QueueProject::new("", 0).with_path(&folder);
+    let mark = judge(&project, &NoItemLocks, id, &file, spec.as_ref(), &card);
     Ok(ItemCheck {
         project: folder,
         id: id.to_owned(),
@@ -182,22 +184,24 @@ pub fn check(project: &str, id: &str) -> Result<ItemCheck, Refusal> {
 }
 
 /// Item 104: the item's state through `gather_project`, then the file and its anchor on the
-/// base a fresh start reads.
-fn read_mark(
-    folder: &Path,
+/// base a fresh start reads. Item 154: `project` as a queue file names it, and the item
+/// locks to read.
+fn judge(
+    project: &QueueProject,
+    locks: &dyn ItemLocks,
     id: &str,
     file: &str,
     spec: Option<&ItemSpec>,
     card: &ReadyCard,
 ) -> ReadyMark {
+    let folder = project.path().unwrap_or(Path::new(""));
     let git = GitCli::new(folder);
     let items = ItemFiles::new(folder);
     let journal = JournalFiles::new();
-    let project = QueueProject::new("", 0).with_path(folder);
     let view = gather_project(
-        &project,
+        project,
         &[id],
-        &StatusPorts::new(&git, &journal, &journal, &NoItemLocks, &items),
+        &StatusPorts::new(&git, &journal, &journal, locks, &items),
     );
     // Choice 4: an item file that cannot be read is not looked for on the base.
     let Some(spec) = spec else {

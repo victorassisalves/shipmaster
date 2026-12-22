@@ -54,7 +54,11 @@ fn unchecked(why: impl Into<String>) -> MoveError {
 
 /// The three lists of `text`, `None` for a list it does not have.
 fn lists(text: &str) -> Result<[Option<List>; 3], MoveError> {
-    let doc = ImDocument::parse(text).map_err(|e| unchecked(format!("not TOML: {e}")))?;
+    // Item 154: one line, the parser's message with no excerpt of the text.
+    let doc = ImDocument::parse(text).map_err(|e| {
+        let words: Vec<&str> = e.message().split_whitespace().collect();
+        unchecked(format!("not TOML: {}", words.join(" ")))
+    })?;
     let mut out = [None, None, None];
     let Some(queue) = doc.get("queue").and_then(Item::as_table_like) else {
         return Ok(out);

@@ -41,6 +41,7 @@ pub enum SessionCommand {
     Start,
     /// Item 105: `shipmaster item new`.
     ItemNew,
+    /// Item 154: `shipmaster item ready` (item 106).
     ItemReady,
 }
 

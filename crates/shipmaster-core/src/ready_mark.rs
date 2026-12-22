@@ -156,7 +156,8 @@ impl ReadyMark {
                 Err(e) => mark.unread(&e),
             },
         }
-        // 3. The anchor.
+        // 3. The anchor; a done item gets no `anchor_behind` note (item 154).
+        let done = mark.blocks.iter().any(|b| b.code == "item_finished");
         if let Some(anchor) = file.anchor
             && mark.error.is_none()
         {
@@ -164,7 +165,7 @@ impl ReadyMark {
                 Ok(Some(n)) => {
                     mark.anchor_on_main = Some(true);
                     mark.anchor_behind = Some(n);
-                    if n > 0 {
+                    if n > 0 && !done {
                         let commits = if n == 1 { "commit" } else { "commits" };
                         mark.notes.push(MarkBlock::new(
                             "anchor_behind",
