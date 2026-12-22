@@ -12,13 +12,14 @@ shift
 cd "$(dirname "$0")/.." || exit 2
 report=target/nextest/shipcraft/junit.xml
 rm -f "$report"
-# POC-058 phase 3 (2026-12-22, owner's decision): when Shipcraft sets SHIPCRAFT_FILES
-# (a file listing the RED's test files, NUL-terminated, in the hook and in `shipcraft red`),
-# run only their test binaries. A file that is not a top-level crates/<crate>/tests/<bin>.rs, or
-# SHIPMASTER_HOOK_FULL=1, runs the whole workspace as before. PR CI always runs it all.
+# POC-058 phase 3 (2026-12-22, owner's decision): in the hook only (SHIPCRAFT_STEP=hook,
+# Shipcraft 2.100), run only the test binaries of the files in SHIPCRAFT_FILES (a file
+# listing the RED's test files, NUL-terminated). `shipcraft red` and `ci` run it all, and
+# so does the hook for a file that is not a top-level crates/<crate>/tests/<bin>.rs, or
+# with SHIPMASTER_HOOK_FULL=1, the switch to turn this off. PR CI always runs it all.
 # Revert: drop this block (one revert of its commit).
 sel=""
-if [ -n "${SHIPCRAFT_FILES:-}" ] && [ -f "$SHIPCRAFT_FILES" ] && [ "${SHIPMASTER_HOOK_FULL:-}" != 1 ]; then
+if [ "${SHIPCRAFT_STEP:-}" = hook ] && [ -n "${SHIPCRAFT_FILES:-}" ] && [ -f "$SHIPCRAFT_FILES" ] && [ "${SHIPMASTER_HOOK_FULL:-}" != 1 ]; then
   sel=$(tr '\000' '\n' < "$SHIPCRAFT_FILES" | awk -v root="$(pwd -P)/" '
     NF == 0 { next }
     { f = $0; if (index(f, root) == 1) f = substr(f, length(root) + 1)
