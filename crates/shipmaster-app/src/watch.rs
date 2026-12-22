@@ -99,7 +99,7 @@ pub fn watch_at(
         .map(|h| h.since());
     let key = format!("{project}-{item}");
     let events = if installation {
-        pending_shell_quote(&format!("{}.orq/events/{key}", file.display()))
+        pending_shell_quote(&format!("{}/events/{key}", folder.display()))
     } else {
         format!("{f}.orq/events/{key}")
     };
