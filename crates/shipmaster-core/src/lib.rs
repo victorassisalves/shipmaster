@@ -358,6 +358,7 @@ pub mod refusal_code {
     pub const ITEM_ID_TAKEN: &str = "item_id_taken";
     /// Item 105: the new item file could not be written.
     pub const ITEM_WRITE_FAILED: &str = "item_write_failed";
+    pub const INSTALLATION_HOME_INVALID: &str = "installation_home_invalid";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }

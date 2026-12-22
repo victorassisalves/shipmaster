@@ -8,6 +8,21 @@ use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// Values supplied by the entry point for installation discovery (item 153).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HomeVars {
+    pub shipmaster_home: Option<OsString>,
+    pub home: Option<OsString>,
+    pub xdg_data_home: Option<OsString>,
+}
+
+pub fn data_folder(
+    _rule: shipmaster_platform::DataRule,
+    _vars: &HomeVars,
+) -> Result<Option<PathBuf>, Refusal> {
+    Err(Refusal::new("shipmaster", "not built yet", "", ""))
+}
+
 /// The home folder: `HOME` when it is an absolute path of an existing folder; else none,
 /// and there is no list.
 pub fn home_folder(home: Option<OsString>) -> Option<PathBuf> {

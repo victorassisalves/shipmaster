@@ -34,8 +34,9 @@ fn every_kind_has_its_frozen_name() {
         code::ITEM_IN_AGENT_SESSION,
         code::ITEM_ID_TAKEN,
         code::ITEM_WRITE_FAILED,
+        code::INSTALLATION_HOME_INVALID,
     ];
-    assert_eq!(RefusalCode::ALL.len(), 28);
+    assert_eq!(RefusalCode::ALL.len(), 29);
     assert_eq!(
         RefusalCode::ALL
             .iter()
