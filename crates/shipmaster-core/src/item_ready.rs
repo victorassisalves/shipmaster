@@ -1,6 +1,10 @@
 //! Item 154: the parts of `shipmaster item ready` (item 106) that land before its command.
 use crate::{Refusal, RefusalCode};
 
+/// The `shipmaster-item-ready` document (item 106).
+pub const ITEM_READY_SCHEMA: &str = "shipmaster-item-ready";
+pub const ITEM_READY_VERSION: u32 = 1;
+
 /// `shipmaster item ready` inside an agent session that shipmaster started (item 106).
 pub fn item_ready_session_refusal(marker: &str) -> Refusal {
     Refusal::new(

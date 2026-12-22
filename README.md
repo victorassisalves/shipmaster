@@ -66,10 +66,11 @@ These are the commands `shipmaster` has today. Their lines and exit codes are in
 - `shipmaster close <file> <project> <id>... --from-report|--pr=<number>` records old items as delivered, with their evidence. A person runs it, outside every agent session.
 - `shipmaster item check <project> <id> [--json]` lists what the item file still needs before its RED: each missing part of the ready card and who fills it, and whether the card can be marked ready: the same file on `main`, its anchor on `main`, and an item that has not started, been delivered or closed. It is read-only.
 - `shipmaster item new <project> <id> <slug> [--json]` writes a new item file, `docs/items/item-<id>-<slug>.md`, in the house form, so `shipmaster item check` lists what it still needs. It never overwrites a file, never commits, and does not run inside an agent session.
+- `shipmaster item ready <project> <id> [--json]` moves the entry of a card that can be marked ready to the end of `now` in the installation queue, or in the listed queue file of the working folder's project, and says which file it changed. It keeps every other byte of the file, and does not run inside an agent session.
 - `shipmaster report <project> [<item>] [--json]` prints attempts, fix rounds, time, tokens and known cost per item.
 - `shipmaster --version` prints the version.
 
-Under `--json`, `shipmaster status`, `shipmaster pending`, `shipmaster report`, `shipmaster answer`, `shipmaster item check` and `shipmaster item new` print one document on stdout. On a refusal (exit 1) or a usage error (exit 2) it is a `shipmaster-error` document with a stable `code`, and stderr stays empty (spec-04, item 082).
+Under `--json`, `shipmaster status`, `shipmaster pending`, `shipmaster report`, `shipmaster answer`, `shipmaster item check`, `shipmaster item new` and `shipmaster item ready` print one document on stdout. On a refusal (exit 1) or a usage error (exit 2) it is a `shipmaster-error` document with a stable `code`, and stderr stays empty (spec-04, item 082).
 
 `shipmaster doctor` is in the spec but not delivered yet.
 
@@ -138,7 +139,7 @@ next = ["app 002"]
 later = []
 ```
 
-Every table and key is optional, except `path` for each project; a missing limit takes the default shown. An entry is `"<project> <item id>"`. The queue pulls from `now` only, top to bottom; `next` and `later` are never started. shipmaster never writes the file: move entries by hand.
+Every table and key is optional, except `path` for each project; a missing limit takes the default shown. An entry is `"<project> <item id>"`. The queue pulls from `now` only, top to bottom; `next` and `later` are never started. shipmaster writes the file only on `shipmaster item ready <project> <id>`, which moves a ready card's entry to the end of `now` in the installation queue, or in the listed file of the working folder's project, and keeps every other byte; move the other entries by hand.
 
 Each entry's item is the file `docs/items/item-<id>-*.md` in that project. The item file can name its areas with an `Area:` line in its header, before the first `## ` heading, for example `Area: journal, cli`. Two items that share an area of one project do not run together; an item with no `Area:` line holds the whole project. An item that fixes behavior a release already shipped says so with a `Fixes release:` header line (the release tag, or `unknown`) and an optional `Reported at:` line (a time like `2026-10-31T00:36-03:00`); shipmaster then checks that the tag exists in the clone before any session and locks the RED with `shipcraft red --fix [--reported-at <time>] [--fixes-release <tag>]` (measured with Shipcraft 2.97.0).
 

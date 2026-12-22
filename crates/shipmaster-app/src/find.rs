@@ -159,6 +159,90 @@ pub fn queue_file(
     let Some(home) = home else {
         return Ok(None);
     };
+    listed(
+        home,
+        cwd,
+        [
+            format!("give the queue file's path: shipmaster {command} <file>; or fix the list"),
+            format!(
+                "give the queue file's path: shipmaster {command} <file>; if the list does not have it, shipmaster queue <file> adds it, and also starts its items"
+            ),
+            format!(
+                "give the one you mean: shipmaster {command} <file>; or remove every line that leads to the old one from the list"
+            ),
+        ],
+    )
+}
+
+/// The `Next:` end of `item ready`'s refusals of the list (item 106, choice 4).
+pub const GIVE_INSTALLATION: &str = "; or give shipmaster an installation queue: shipmaster queue import moves a listed queue file there, and shipmaster project add <path> adds a project to it";
+
+/// Item 106: the queue file of `shipmaster item ready` (ADR-018 decision 4 without its first
+/// step): the installation queue when it is there, else the listed file of the working
+/// folder's project; every refusal of the list is `queue_file_not_listed`. Called outside
+/// an agent session.
+pub fn ready_queue(rule: DataRule, vars: &HomeVars, cwd: &Path) -> Result<FoundQueue, Refusal> {
+    let data = data_folder(rule, vars)?;
+    if let Some(data) = &data
+        && let Some(file) = installation_file(data)?
+    {
+        return Ok(FoundQueue {
+            file,
+            installation: true,
+        });
+    }
+    let home = home_folder(vars.home.clone());
+    let found = match &home {
+        Some(home) => listed(
+            home,
+            cwd,
+            [
+                format!("fix the list, then run shipmaster item ready again{GIVE_INSTALLATION}"),
+                format!(
+                    "run shipmaster item ready from the folder of a project the queue file names; if the list does not have the file, shipmaster start <file> adds it, and also starts its items{GIVE_INSTALLATION}"
+                ),
+                format!(
+                    "remove every line that leads to the old one from the list, then run shipmaster item ready again{GIVE_INSTALLATION}"
+                ),
+            ],
+        ),
+        None => Ok(None),
+    }
+    .map_err(|refusal| refusal.with_kind(RefusalCode::QueueFileNotListed))?;
+    if let Some(file) = found {
+        return Ok(FoundQueue {
+            file,
+            installation: false,
+        });
+    }
+    let list = match &home {
+        Some(home) => clean(&QueuePaths::new(home).file().display().to_string()),
+        None => "$HOME/.shipmaster/queues".to_owned(),
+    };
+    let installation = match &data {
+        Some(data) => {
+            let data: PathBuf = data.components().collect();
+            clean(&data.join("queue/queue.toml").display().to_string())
+        }
+        None => "queue/queue.toml in shipmaster's data folder".to_owned(),
+    };
+    Err(Refusal::new(
+        "shipmaster",
+        &format!("shipmaster item ready finds no installation queue and no queue file in {list}"),
+        &format!(
+            "it uses the installation queue, {installation}, when it exists, else the one file of that list that names the project of the working folder, as shipmaster wait does, and there is neither"
+        ),
+        &format!(
+            "run shipmaster start <file> once with the queue file's path, which adds it to the list and starts its items, then run shipmaster item ready again from the project's folder{GIVE_INSTALLATION}"
+        ),
+    )
+    .with_kind(RefusalCode::QueueFileNotListed))
+}
+
+/// Item 142's search of the list in `home` from `cwd`; `nexts`: the `Next:` lines when the
+/// list cannot be read, when no file fits, and when more than one does.
+fn listed(home: &Path, cwd: &Path, nexts: [String; 3]) -> Result<Option<PathBuf>, Refusal> {
+    let [next_unreadable, next_none, next_many] = nexts;
     let paths = QueuePaths::new(home);
     let list = clean(&paths.file().display().to_string());
     let lines = paths.read().map_err(|error| {
@@ -166,7 +250,7 @@ pub fn queue_file(
             "shipmaster",
             &format!("the list of queue files {list} cannot be read"),
             &clean(&detail(error)),
-            &format!("give the queue file's path: shipmaster {command} <file>; or fix the list"),
+            &next_unreadable,
         )
     })?;
     if lines.is_empty() {
@@ -224,9 +308,7 @@ pub fn queue_file(
                 "shipmaster",
                 &format!("no queue file in {list} names the project of {shown_cwd}"),
                 &why,
-                &format!(
-                    "give the queue file's path: shipmaster {command} <file>; if the list does not have it, shipmaster queue <file> adds it, and also starts its items"
-                ),
+                &next_none,
             ))
         }
         n => {
@@ -238,9 +320,7 @@ pub fn queue_file(
                 "shipmaster",
                 &format!("{n} queue files name the project of {shown_cwd}"),
                 &format!("{list} holds {}", shown.join(", ")),
-                &format!(
-                    "give the one you mean: shipmaster {command} <file>; or remove every line that leads to the old one from the list"
-                ),
+                &next_many,
             ))
         }
     }

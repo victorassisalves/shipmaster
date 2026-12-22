@@ -488,15 +488,20 @@ pub(crate) fn found_file(
     json: bool,
     list: bool,
 ) -> Result<Option<shipmaster_app::find::FoundQueue>, ExitCode> {
-    let vars = shipmaster_app::find::HomeVars {
-        shipmaster_home: std::env::var_os("SHIPMASTER_HOME"),
-        home: std::env::var_os("HOME"),
-        xdg_data_home: std::env::var_os("XDG_DATA_HOME"),
-    };
+    let vars = home_vars();
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let rule = shipmaster_platform::data_rule();
     shipmaster_app::find::queue_for(command, rule, &vars, &cwd, &Environment::read(), list)
         .map_err(|refusal| refuse(command, json, &refusal))
+}
+
+/// The three variables of the data folder (item 153), read here only.
+pub(crate) fn home_vars() -> shipmaster_app::find::HomeVars {
+    shipmaster_app::find::HomeVars {
+        shipmaster_home: std::env::var_os("SHIPMASTER_HOME"),
+        home: std::env::var_os("HOME"),
+        xdg_data_home: std::env::var_os("XDG_DATA_HOME"),
+    }
 }
 
 fn status_usage(json: bool) -> ExitCode {
