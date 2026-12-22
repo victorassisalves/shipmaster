@@ -440,10 +440,10 @@ fn a_shipmaster_home_that_is_not_absolute_is_refused_before_the_list() {
     for args in [
         &["status", "one", "two"][..],
         &["pending", "--unknown"],
-        &["wait", "p1", "bad"],
+        &["wait", "p1", "Bad"],
         &["wait", "p1", "901", "--timeout=0"],
         &["watch", "p1"],
-        &["watch", "p1", "bad", "--json"],
+        &["watch", "p1", "Bad", "--json"],
         &["watch", "p1", "901", "--follow", "--json"],
     ] {
         let mut c = f.command(&f.c.project, args);

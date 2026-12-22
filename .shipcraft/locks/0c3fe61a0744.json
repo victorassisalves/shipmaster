@@ -307,7 +307,7 @@
     "crates/shipmaster-cli/tests/fixtures/unlisted_support.rs": "sha256:b07c06f949319d2f93183171e4e07f798b05a2eaa4d60d02e049d713a81c6bf2",
     "crates/shipmaster-cli/tests/fixtures/watch_support.rs": "sha256:dd7db09dbbf1fdf970b7c507bdc20cbbd1eef42098996aceaab6da79a0225986",
     "crates/shipmaster-cli/tests/fixtures/write_set.rs": "sha256:e5503ecbb0506a555d5120e0ecbef109ef482ac482e44f0b167f1d642fbe15b0",
-    "crates/shipmaster-cli/tests/installation_queue.rs": "sha256:1068b56a738d545681c8e26cc9b20cc10449ea1271552d1551c56ac50be050ec",
+    "crates/shipmaster-cli/tests/installation_queue.rs": "sha256:365c235e31a3a97afdf1be0da2cacf89ae7e34ab109ff4bf1ffc4a775b4952d2",
     "crates/shipmaster-cli/tests/item_check.rs": "sha256:78b90ca4cd05aa7a156088645095d4b695305bb68346024fd4ff42e1d5d27774",
     "crates/shipmaster-cli/tests/item_check_main.rs": "sha256:4c21e02f3117936d6959c43051b2928672ad53903d91cfc64e4e4515ccacd349",
     "crates/shipmaster-cli/tests/item_new.rs": "sha256:0c8b2d6203cebff8b0243601743fd9f4c76ffa51b4e3b2863fc7eaab5f4d4371",
@@ -2466,5 +2466,5 @@
   "kind": "feature",
   "reported_at": null,
   "fixes_release": null,
-  "seal": "b620d6665e374aa42ecc1d648071441c7f906d7190bf8d9ed92bf2f696d157db"
+  "seal": "21dc513ed05d38bf138380dc4d5b79c3ecb3b7b05f06e288601aa09ebbbcb976"
 }
