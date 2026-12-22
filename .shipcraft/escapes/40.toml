@@ -1,0 +1,6 @@
+# Escaped defect 40. Close it with `shipcraft escape close 40` and the mechanism that stops it from coming back.
+from = "item 147 (PR 216); found 2026-12-17 by the review of item 151 (PR 218); POC-058 E40"
+repro = "docs/escapes/repro/poc058-E40.md"
+class = "resume/state edge (new)"
+found_on = "cfdcb8a5c8ab8f4fa9ea4c728aa4d16fba97e948"
+date = "2026-12-22"

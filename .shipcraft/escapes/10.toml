@@ -1,0 +1,13 @@
+# Escaped defect 10. Close it with `shipcraft escape close 10` and the mechanism that stops it from coming back.
+from = "item 028 (PR 41); found 2026-12-09 by POC-057 B1 on main, record D7-poc057; POC-058 E10; fixed by item 064 (PR 97)"
+repro = "crates/shipmaster-cli/tests/status_held_locks.rs"
+class = "cross-view consistency (new)"
+found_on = "4e6f01e7d4ecbd2fc7fe1e5507dd8b4c112ef6f5"
+date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-cli/tests/status_held_locks.rs"
+test = "held_lock_of_item_not_in_file_holds_whole_project"
+date = "2026-12-22"
+sha = "25b8892e001d2a25d988c8e7b95e0b87f3800b9d"

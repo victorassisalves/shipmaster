@@ -1,0 +1,13 @@
+# Escaped defect 5. Close it with `shipcraft escape close 5` and the mechanism that stops it from coming back.
+from = "item 006 (PR 11); found 2026-12-09 by the probe of PR 11, record pr11-c269bad37561-F1 (POC-057 D2); POC-058 E05; fixed by item 059 (PR 101)"
+repro = "crates/shipmaster-cli/tests/run_post_checkout_hook.rs"
+class = "failing hooks"
+found_on = "a39c229a5727f1f4ba4aa7b54c2a1cbb35761d08"
+date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-cli/tests/run_post_checkout_hook.rs"
+test = "failing_hook_after_switch_gives_the_after_branch_next_on_both_lanes"
+date = "2026-12-22"
+sha = "25b8892e001d2a25d988c8e7b95e0b87f3800b9d"

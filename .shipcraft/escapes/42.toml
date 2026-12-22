@@ -1,0 +1,6 @@
+# Escaped defect 42. Close it with `shipcraft escape close 42` and the mechanism that stops it from coming back.
+from = "item 012 (PR 18); found 2026-12-11 by item 067's audit of main (its limit L12); POC-058 E42"
+repro = "docs/escapes/repro/poc058-E42.md"
+class = "write before refusal (new)"
+found_on = "765ffd7fb8321d2551ddc59704d9dfcb38eb76d7"
+date = "2026-12-22"

@@ -1,0 +1,6 @@
+# Escaped defect 41. Close it with `shipcraft escape close 41` and the mechanism that stops it from coming back.
+from = "not established (the resume refusals of items 013 and 034); found 2026-12-17 by the reviews of items 147 (PR 216) and 151 (PR 218); POC-058 E41"
+repro = "docs/escapes/repro/poc058-E41.md"
+class = "resume/state edge (new)"
+found_on = "a01ffac77391eacf63953def4ea70b7c144118de"
+date = "2026-12-22"
