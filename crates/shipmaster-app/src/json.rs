@@ -1,6 +1,6 @@
 //! The v1 documents shared by the entry points (item 080). Each function returns the
 //! document as a `serde_json::Value` and prints nothing.
-use crate::item::{ItemCheck, ItemNew};
+use crate::item::{ItemCheck, ItemNew, ItemReady};
 use serde_json::{Map, Value, json};
 use shipmaster_core::{
     Areas, AttemptEnd, AttemptNumbers, AttemptResult, AttemptStart, ItemHolder, ItemNumbers,
@@ -186,6 +186,23 @@ pub fn item_new_document(new: &ItemNew) -> Value {
         "title": new.title(),
         "check_command": new.check_command(),
         "text": new.summary(),
+    })
+}
+
+/// Item 106: the `shipmaster-item-ready` document, version 1.
+pub fn item_ready_document(ready: &ItemReady) -> Value {
+    json!({
+        "schema": shipmaster_core::ITEM_READY_SCHEMA,
+        "version": shipmaster_core::ITEM_READY_VERSION,
+        "file": ready.file().display().to_string(),
+        "project": ready.project(),
+        "item": ready.id(),
+        "from": ready.from(),
+        "changed": ready.changed(),
+        "position": ready.position(),
+        "queue_runs": ready.queue_runs(),
+        "next_command": ready.next_command(),
+        "text": ready.summary(),
     })
 }
 
