@@ -2,7 +2,7 @@
 # open lock is refused. In test_command (and command), {junit} becomes the
 # path where the runner writes its JUnit report. Optional check checks the
 # whole project before tests: it runs in shipcraft ci and RED, never in the hook.
-shipcraft_min = "2.95"
+shipcraft_min = "2.100"
 test_command = "scripts/test-junit.sh {junit}"
 test_globs = ["crates/*/tests/**"]
 filter = "command"
