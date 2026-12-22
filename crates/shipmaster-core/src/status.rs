@@ -1151,8 +1151,14 @@ pub struct StatusView {
     runners: Vec<SlotState>,
     /// Why the held item locks cannot be listed (item 064).
     item_locks_error: Option<String>,
+    /// Item 153: the view of the installation queue.
+    installation: bool,
 }
 impl StatusView {
+    /// Item 153: true for the view of the installation queue, whose texts name no file.
+    pub fn installation(&self) -> bool {
+        self.installation
+    }
     /// Item 064: why the held item locks cannot be listed; `None` from `status_view`.
     pub fn item_locks_error(&self) -> Option<&str> {
         self.item_locks_error.as_deref()
@@ -1389,9 +1395,13 @@ impl fmt::Display for StatusView {
             lines.push(line);
         }
         if unlisted_done > 0 {
+            let file = if self.installation {
+                String::new()
+            } else {
+                format!("{} ", shown(&self.file.display().to_string()))
+            };
             lines.push(format!(
-                "unlisted: {unlisted_done} done; shipmaster status {} --json lists them",
-                shown(&self.file.display().to_string())
+                "unlisted: {unlisted_done} done; shipmaster status {file}--json lists them"
             ));
         }
         if self.projects.iter().any(ProjectView::base_checked) {
@@ -1744,6 +1754,7 @@ fn build_view(
         sessions: sessions.into(),
         runners: runners.into(),
         item_locks_error,
+        installation: spec.installation(),
     }
 }
 

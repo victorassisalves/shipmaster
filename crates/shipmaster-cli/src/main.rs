@@ -452,16 +452,17 @@ fn status(args: &[String]) -> ExitCode {
             positional.push(arg.as_str());
         }
     }
-    let file = match positional[..] {
-        [file] => PathBuf::from(file),
-        [] => match listed_file("status", json) {
-            Ok(Some(file)) => file,
+    let (file, installation) = match positional[..] {
+        [file] => (PathBuf::from(file), false),
+        [] => match found_file("status", json, true) {
+            Ok(Some(found)) => (found.file, found.installation),
             Ok(None) => return status_usage(json),
             Err(code) => return code,
         },
         _ => return status_usage(json),
     };
-    let shipmaster_app::read::QueueRead { spec, view } = match shipmaster_app::read::status(&file) {
+    let read = shipmaster_app::read::status_at(&file, installation);
+    let shipmaster_app::read::QueueRead { spec, view } = match read {
         Ok(read) => read,
         Err(refusal) => return refuse("status", json, &refusal),
     };
@@ -478,12 +479,23 @@ fn status(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Item 142: the listed queue file of the working directory's project, for `status` or
-/// `pending` with no file; `None` for the usage line, `Err` once a refusal is written.
-pub(crate) fn listed_file(command: &str, json: bool) -> Result<Option<PathBuf>, ExitCode> {
-    let home = shipmaster_app::find::home_folder(std::env::var_os("HOME"));
+/// Items 142 and 153: the queue file of `command` with no file given: the installation
+/// queue, else, when `list` is true, the listed queue file of the working directory's
+/// project; `None` for the usage line, `Err` once a refusal is written. Only here does
+/// shipmaster read `SHIPMASTER_HOME`, `HOME` and `XDG_DATA_HOME` for it (ADR-018 decision 2).
+pub(crate) fn found_file(
+    command: &str,
+    json: bool,
+    list: bool,
+) -> Result<Option<shipmaster_app::find::FoundQueue>, ExitCode> {
+    let vars = shipmaster_app::find::HomeVars {
+        shipmaster_home: std::env::var_os("SHIPMASTER_HOME"),
+        home: std::env::var_os("HOME"),
+        xdg_data_home: std::env::var_os("XDG_DATA_HOME"),
+    };
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    shipmaster_app::find::queue_file(command, home.as_deref(), &cwd, &Environment::read())
+    let rule = shipmaster_platform::data_rule();
+    shipmaster_app::find::queue_for(command, rule, &vars, &cwd, &Environment::read(), list)
         .map_err(|refusal| refuse(command, json, &refusal))
 }
 
@@ -681,10 +693,10 @@ fn wait(args: &[String]) -> ExitCode {
     if !is_item_id(item) {
         return wait_usage();
     }
-    let file = match typed {
-        Some(file) => PathBuf::from(file),
-        None => match listed_file("wait", false) {
-            Ok(Some(file)) => file,
+    let (file, installation) = match typed {
+        Some(file) => (PathBuf::from(file), false),
+        None => match found_file("wait", false, true) {
+            Ok(Some(found)) => (found.file, found.installation),
             Ok(None) => return wait_usage(),
             Err(code) => return code,
         },
@@ -693,6 +705,7 @@ fn wait(args: &[String]) -> ExitCode {
     match shipmaster_app::wait::wait(
         &file,
         typed.is_some(),
+        installation,
         project,
         item,
         after_merge.is_some(),

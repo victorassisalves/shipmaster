@@ -10,6 +10,8 @@ pub struct QueueSpec {
     projects: Vec<QueueProject>,
     limits: QueueLimits,
     flags: Vec<String>,
+    /// Item 153: read as the installation queue, with no file typed.
+    installation: bool,
 }
 impl QueueSpec {
     pub fn new(
@@ -25,7 +27,18 @@ impl QueueSpec {
             projects: projects.to_vec(),
             limits,
             flags: flags.iter().map(|flag| (*flag).to_owned()).collect(),
+            installation: false,
         }
+    }
+    /// Item 153: the spec read as the installation queue: the commands its views print for
+    /// `status`, `pending`, `wait` and `watch` name no file.
+    pub fn at_installation(mut self) -> QueueSpec {
+        self.installation = true;
+        self
+    }
+    /// Item 153: true when the spec was read as the installation queue.
+    pub fn installation(&self) -> bool {
+        self.installation
     }
     pub fn file(&self) -> &Path {
         &self.file

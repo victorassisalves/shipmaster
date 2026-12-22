@@ -429,6 +429,8 @@ impl PendingEntry {
 pub struct PendingView {
     file: PathBuf,
     entries: Vec<PendingEntry>,
+    /// Item 153: the view of the installation queue, whose texts name no file.
+    installation: bool,
 }
 impl PendingView {
     pub fn file(&self) -> &Path {
@@ -552,7 +554,11 @@ pub fn pending_view(
     let folder = spec.folder();
     let program = program.display().to_string();
     let file_text = file.display().to_string();
-    let status = PendingCommand::new(&[&program, "status", &file_text]);
+    let status = if spec.installation() {
+        PendingCommand::new(&[&program, "status"])
+    } else {
+        PendingCommand::new(&[&program, "status", &file_text])
+    };
     let listed = |path: PathBuf| evidence.is_file(&path).then_some(path);
     let mut entries = Vec::new();
     // Item 135: an entry the queue file does not name is never pending.
@@ -738,6 +744,7 @@ pub fn pending_view(
     PendingView {
         file: file.to_path_buf(),
         entries,
+        installation: spec.installation(),
     }
 }
 
@@ -841,15 +848,20 @@ impl fmt::Display for PendingView {
         }
         let held = self.entries.iter().filter(|entry| entry.held()).count();
         let waiting = self.entries.len() - held;
+        let file = if self.installation {
+            String::new()
+        } else {
+            format!("{file} ")
+        };
         if held == 0 {
             write!(
                 f,
-                "pending: {waiting} waiting for a person; shipmaster status {file} shows the rest"
+                "pending: {waiting} waiting for a person; shipmaster status {file}shows the rest"
             )
         } else {
             write!(
                 f,
-                "pending: {waiting} waiting for a person, {held} held by an answer; shipmaster status {file} shows the rest"
+                "pending: {waiting} waiting for a person, {held} held by an answer; shipmaster status {file}shows the rest"
             )
         }
     }
