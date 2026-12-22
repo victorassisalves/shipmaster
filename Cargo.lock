@@ -145,6 +145,7 @@ dependencies = [
  "shipmaster-core",
  "shipmaster-platform",
  "toml",
+ "toml_edit",
 ]
 
 [[package]]

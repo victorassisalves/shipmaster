@@ -8,11 +8,109 @@ use shipmaster_platform::OpenFlags;
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// The holder line's schema version.
 const VERSION: u64 = 1;
 /// The longest holder text accepted; one more byte is read to tell a longer one.
 const MAX_TEXT: u64 = 4096;
+
+/// Item 152: the short-lived lock of an edit of the queue file, `<folder>/queue-edit.lock`,
+/// apart from the running queue's `queue.lock`.
+pub struct QueueEditLock {
+    folder: PathBuf,
+}
+
+/// Holds the edit lock until dropped.
+pub struct QueueEditGuard {
+    _file: Option<File>,
+}
+
+impl QueueEditLock {
+    /// Holds it; touches nothing. `folder`: `QueueSpec::folder()`.
+    pub fn new(folder: &Path) -> QueueEditLock {
+        Self {
+            folder: folder.into(),
+        }
+    }
+
+    /// Takes the lock, trying every 50 ms until `wait` has passed.
+    pub fn hold(&self, wait: Duration) -> Result<QueueEditGuard, ToolError> {
+        let (file, path) = open_lock(&self.folder, "queue-edit.lock")?;
+        let start = Instant::now();
+        loop {
+            match file.try_lock() {
+                Ok(()) => return Ok(QueueEditGuard { _file: Some(file) }),
+                Err(TryLockError::WouldBlock) => {
+                    let waited = start.elapsed();
+                    if waited >= wait {
+                        return Err(failed(format!(
+                            "another shipmaster item ready held {} for {} s",
+                            path.display(),
+                            wait.as_secs()
+                        )));
+                    }
+                    std::thread::sleep((wait - waited).min(Duration::from_millis(50)));
+                }
+                Err(TryLockError::Error(e)) => {
+                    return Err(failed(format!("cannot take {}: {e}", path.display())));
+                }
+            }
+        }
+    }
+}
+
+/// `<folder>/<name>` opened to read and write, made when missing, with its folder (mode 0700);
+/// a link in place of either refused.
+fn open_lock(folder: &Path, name: &str) -> Result<(File, PathBuf), ToolError> {
+    match shipmaster_platform::create_private_dir(folder) {
+        Ok(()) => {}
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+        Err(e) => {
+            return Err(failed(format!("cannot create {}: {e}", folder.display())));
+        }
+    }
+    shipmaster_platform::links::real_root(folder).map_err(failed)?;
+    match fs::metadata(folder) {
+        Ok(meta) if meta.is_dir() => {}
+        _ => return Err(failed(format!("{} is not a folder", folder.display()))),
+    }
+    let path = folder.join(name);
+    let shown = path.display();
+    let cannot_take = |e: std::io::Error| failed(format!("cannot take {shown}: {e}"));
+    let not_regular = || failed(format!("cannot take {shown}: not a regular file"));
+    match fs::symlink_metadata(&path) {
+        Ok(meta) if !meta.file_type().is_file() => return Err(not_regular()),
+        Ok(_) => {}
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(cannot_take(e)),
+    }
+    let file = shipmaster_platform::open(
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false),
+        &path,
+        OpenFlags {
+            private: true,
+            ..crate::NO_FOLLOW
+        },
+    )
+    .map_err(|e| {
+        if shipmaster_platform::links::is_loop(&e) {
+            not_regular()
+        } else {
+            cannot_take(e)
+        }
+    })?;
+    match file.metadata() {
+        Ok(meta) if !meta.file_type().is_file() => return Err(not_regular()),
+        Ok(_) => {}
+        Err(e) => return Err(cannot_take(e)),
+    }
+    Ok((file, path))
+}
 
 /// The pid and time named by a queue lock's text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,52 +256,9 @@ impl QueueLock for QueueLockFile {
                 folder.display()
             )));
         }
-        match shipmaster_platform::create_private_dir(folder) {
-            Ok(()) => {}
-            Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
-            Err(e) => {
-                return Err(failed(format!("cannot create {}: {e}", folder.display())));
-            }
-        }
-        shipmaster_platform::links::real_root(folder).map_err(failed)?;
-        match fs::metadata(folder) {
-            Ok(meta) if meta.is_dir() => {}
-            _ => return Err(failed(format!("{} is not a folder", folder.display()))),
-        }
-        let path = folder.join("queue.lock");
+        let (file, path) = open_lock(folder, "queue.lock")?;
         let shown = path.display();
         let cannot_take = |e: std::io::Error| failed(format!("cannot take {shown}: {e}"));
-        let not_regular = || failed(format!("cannot take {shown}: not a regular file"));
-        match fs::symlink_metadata(&path) {
-            Ok(meta) if !meta.file_type().is_file() => return Err(not_regular()),
-            Ok(_) => {}
-            Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => return Err(cannot_take(e)),
-        }
-        let file = shipmaster_platform::open(
-            OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false),
-            &path,
-            OpenFlags {
-                private: true,
-                ..crate::NO_FOLLOW
-            },
-        )
-        .map_err(|e| {
-            if shipmaster_platform::links::is_loop(&e) {
-                not_regular()
-            } else {
-                cannot_take(e)
-            }
-        })?;
-        match file.metadata() {
-            Ok(meta) if !meta.file_type().is_file() => return Err(not_regular()),
-            Ok(_) => {}
-            Err(e) => return Err(cannot_take(e)),
-        }
         match file.try_lock() {
             Ok(()) => {}
             Err(TryLockError::WouldBlock) => {

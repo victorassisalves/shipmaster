@@ -719,6 +719,8 @@ impl shipmaster_core::PackFiles for ItemFiles {
 
 mod queue_file;
 pub use queue_file::QueueFile;
+mod queue_edit;
+pub use queue_edit::{MoveError, QueueMove, ReplaceError, move_to_now, replace_file};
 mod ready;
 
 /// Item 035: an item file's text read by `load`'s rules, with no file of the project.
