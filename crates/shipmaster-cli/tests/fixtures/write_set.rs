@@ -43,6 +43,11 @@ pub fn prepare(cmd: &mut Command, root: &Path) {
             fs::create_dir_all(value).unwrap();
         }
     }
+    // ADR-018 decision 9: no test child finds the real data folder.
+    if !cmd.get_envs().any(|(key, _)| key == "SHIPMASTER_HOME") {
+        cmd.env("SHIPMASTER_HOME", side(root).join("shipmaster-home"));
+    }
+    cmd.env_remove("XDG_DATA_HOME");
     if let Some(home) = env(cmd, "HOME") {
         let config = Path::new(&home).join(".gitconfig");
         if !config.exists() {

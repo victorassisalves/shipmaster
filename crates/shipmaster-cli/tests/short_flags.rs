@@ -76,6 +76,8 @@ fn invoke(temp: &Temp, args: &[&str]) -> Output {
     Command::new(BIN)
         .args(args)
         .env("PATH", std::env::join_paths(paths).unwrap())
+        .env("SHIPMASTER_HOME", temp.root.join("shipmaster-home"))
+        .env_remove("XDG_DATA_HOME")
         .output()
         .unwrap()
 }

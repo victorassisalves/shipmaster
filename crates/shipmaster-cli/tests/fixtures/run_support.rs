@@ -64,9 +64,12 @@ impl Case {
         // Item 073: test commands start outside an orq agent session unless set explicitly.
         cmd.env_remove("ORQ_SESSION")
             .env_remove("SHIPMASTER_SESSION");
+        // ADR-018 decision 9: no test child finds the real data folder.
         cmd.env("GIT_CEILING_DIRECTORIES", &self.root)
             .env("HOME", &self.home)
-            .env("XDG_CONFIG_HOME", &self.home);
+            .env("XDG_CONFIG_HOME", &self.home)
+            .env("SHIPMASTER_HOME", self.root.join("shipmaster-home"))
+            .env_remove("XDG_DATA_HOME");
         cmd
     }
     /// Every setup git command passes this strict-ancestor check and environment reset.

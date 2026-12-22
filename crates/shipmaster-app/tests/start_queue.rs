@@ -34,6 +34,9 @@ impl Case {
             .args(["--exact", name, "--nocapture"])
             .env("START_QUEUE_TEST_ROOT", &root)
             .env("HOME", root.join("home"))
+            // ADR-018 decision 9: the queue child never finds the real data folder.
+            .env("SHIPMASTER_HOME", root.join("shipmaster-home"))
+            .env_remove("XDG_DATA_HOME")
             .env_remove("SHIPMASTER_SESSION")
             .env_remove("ORQ_SESSION")
             .status()
