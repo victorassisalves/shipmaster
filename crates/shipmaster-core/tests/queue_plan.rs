@@ -1,6 +1,6 @@
 //! Item 022's pure planner contract. No files, tools, clock, or environment.
 use AttemptResult as AR;
-use EntryState::{CanStart, Done, Running};
+use EntryState::{CanStart, Running};
 use PersonReason as PR;
 use Phase::{Fix, Green, Red};
 use WaitReason as WR;
@@ -543,7 +543,8 @@ fn branch_without_checkout_is_done_only_after_ok_green_or_fix() {
     check(
         &plan(&entries, &[pr("p", 1)], &fs, 1, &[]),
         &entries,
-        &[Done, Done, F],
+        // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
+        &[person(PR::OkEnd(Green)), person(PR::OkEnd(Green)), F],
         &[fresh("p", "001", a(&["a"]))],
         &[],
     );
@@ -561,7 +562,11 @@ fn branch_without_checkout_is_done_only_after_ok_green_or_fix() {
     check(
         &plan(&entries, &[pr("p", 2)], &fs, 2, &[]),
         &entries,
-        &[person(PR::BranchExists), person(PR::BranchExists), Done],
+        &[
+            person(PR::BranchExists),
+            person(PR::BranchExists),
+            person(PR::OkEnd(Fix)),
+        ],
         &[],
         &[],
     );

@@ -717,12 +717,11 @@ fn decide(
     {
         return EntryState::WaitsForPerson(reason);
     }
-    // 5. A branch with no checkout.
+    // 5. A branch with no checkout; an `ok` end is not done without a merge (item 158).
     if item.branch && !item.worktree && !item.old_layout {
-        return if last.and_then(is_ok_end_after_red).is_some() {
-            EntryState::Done
-        } else {
-            EntryState::WaitsForPerson(PersonReason::BranchExists)
+        return match last.and_then(is_ok_end_after_red) {
+            Some(phase) => EntryState::WaitsForPerson(PersonReason::OkEnd(phase)),
+            None => EntryState::WaitsForPerson(PersonReason::BranchExists),
         };
     }
     // 6. The old layout.

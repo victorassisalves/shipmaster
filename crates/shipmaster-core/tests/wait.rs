@@ -694,23 +694,14 @@ fn a_run_that_goes_on_is_followed() {
 #[test]
 fn a_done_item_ends_at_once() {
     for listed in [true, false] {
-        for source in ["merge", "closed", "green"] {
+        // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
+        for source in ["merge", "closed"] {
             let mut f = ordinary();
             f.journal.answer = Ok(Some(match source {
                 "merge" => {
                     JournalRead::new("/j", vec![], vec![]).with_merges(vec![(0, merge("901"))])
                 }
-                "closed" => {
-                    JournalRead::new("/j", vec![], vec![]).with_closures(vec![(0, closed("901"))])
-                }
-                _ => {
-                    f.branches(&["item/901-w"]);
-                    JournalRead::new(
-                        "/j",
-                        vec![s("901", Green, 1, 0), e("901", Green, 1, 1, EndOk)],
-                        vec![],
-                    )
-                }
+                _ => JournalRead::new("/j", vec![], vec![]).with_closures(vec![(0, closed("901"))]),
             }));
             let v = made(&f, listed.then_some(QueueList::Now));
             assert_eq!(entry(&v).word(), "done");

@@ -260,7 +260,8 @@ fn ok_end_without_merge_row_keeps_todays_state() {
         0,
         &[
             "now p1 903: waits for a person: green ended ok; areas a903; last green 1 ok",
-            "now p1 906: done; areas a906; last green 1 ok",
+            // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
+            "now p1 906: waits for a person: green ended ok; areas a906; last green 1 ok",
         ],
     );
 }
