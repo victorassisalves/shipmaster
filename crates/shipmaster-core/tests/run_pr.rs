@@ -742,6 +742,9 @@ fn invalid_initial_pr_and_head_refuse_before_statuses_with_quotes() {
             format!(
                 "set aside the session's files (git stash push --include-untracked), then git switch main && git branch -D {BRANCH} to start over (this drops any commit on {BRANCH}), or finish the item by hand on {BRANCH}"
             )
+        } else if matches!(n, 0 | 1 | 2 | 6) {
+            // Item 157 (E41): a merged, closed or moved PR never sends the person to shipcraft pr on the branch.
+            state_next(n)
         } else {
             next()
         };
@@ -969,4 +972,38 @@ fn a_timed_out_merge_read_is_counted_as_a_failed_read() {
         concat!(me!(), ": done: item 002").into()
     ]));
     assert_eq!(f.count("sleep"), 1);
+}
+
+#[test]
+fn a_pr_merged_at_head_after_shipcraft_pr_sends_the_person_to_run_again() {
+    let mut f = Fake::new();
+    f.lookup = Ok(Some(pr(PrState::Merged, H, Some(M))));
+    let p = err(
+        &f,
+        &format!("PR #13 for {BRANCH} is merged, not open"),
+        concat!(
+            me!(),
+            " waits for the merge only on an open PR whose CI and review it read"
+        ),
+        &state_next(2),
+    );
+    assert!(!p.iter().any(|s| s.starts_with(concat!(me!(), ": pr #"))));
+    assert_eq!(f.count("pr"), 1);
+    assert_eq!(f.count("statuses"), 0);
+    no_wait(&f);
+}
+
+fn state_next(n: usize) -> String {
+    match n {
+        0 | 6 => format!(
+            "look at PR #13 first: its head {N} is not HEAD {H} of {BRANCH}; if {N} holds work that {H} does not, put the two together by hand; once PR #13 is merged, remove the item's worktree and end the item with shipmaster close <queue file> <project> 002 --pr=13; never run shipcraft pr on {BRANCH} now: it can overwrite {N} or open a second PR"
+        ),
+        1 => format!(
+            "decide whether the item goes on: to go on, reopen PR #13 (gh pr reopen 13) and run shipmaster run again; else start the item over as AGENTS.md says; never run shipcraft pr on {BRANCH} now: it would open a second PR"
+        ),
+        2 => format!(
+            "run shipmaster run again: it finds PR #13 merged at {H} and ends the item; never run shipcraft pr on {BRANCH} now: it would open a second PR"
+        ),
+        _ => panic!("no state-specific Next line for subcase {n}"),
+    }
 }

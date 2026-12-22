@@ -60,6 +60,7 @@ impl PrStage<'_> {
             }
             let judge = Judge {
                 hosting: self.ports.hosting,
+                id: self.id,
                 base: self.base,
                 branch: self.branch,
                 head,

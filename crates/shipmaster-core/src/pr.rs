@@ -210,6 +210,33 @@ fn pr_next(branch: &str) -> String {
     )
 }
 
+/// Item 157 (E41): step 5's Next line, fit to the PR's state; none sends the person to
+/// `shipcraft pr` on the branch, which would open a second PR or overwrite the PR's head.
+fn state_next(id: &str, branch: &str, pr: &PullRequest, head: Sha) -> String {
+    let (n, x, h) = (pr.number(), pr.head(), head.as_str());
+    let x = x.as_str();
+    let close = format!(
+        "remove the item's worktree and end the item with shipmaster close <queue file> <project> {id} --pr={n}"
+    );
+    match pr.state() {
+        PrState::Merged if pr.head() == head => format!(
+            "run shipmaster run again: it finds PR #{n} merged at {h} and ends the item; never run shipcraft pr on {branch} now: it would open a second PR"
+        ),
+        PrState::Merged => {
+            let short: String = h.chars().take(12).collect();
+            format!(
+                "PR #{n} was merged at {x}: if you want the work of HEAD {h} that it did not take, keep it with git branch kept/{id}-{short} {h} for a new item; then {close}; never run shipcraft pr on {branch} now: it would open a second PR"
+            )
+        }
+        PrState::Closed => format!(
+            "decide whether the item goes on: to go on, reopen PR #{n} (gh pr reopen {n}) and run shipmaster run again; else start the item over as AGENTS.md says; never run shipcraft pr on {branch} now: it would open a second PR"
+        ),
+        PrState::Open => format!(
+            "look at PR #{n} first: its head {x} is not HEAD {h} of {branch}; if {x} holds work that {h} does not, put the two together by hand; once PR #{n} is merged, {close}; never run shipcraft pr on {branch} now: it can overwrite {x} or open a second PR"
+        ),
+    }
+}
+
 /// A port error orq writes itself: item 006 choice 17's what and Why lines, and `next`.
 fn port_refusal(error: ToolError, next: &str) -> Refusal {
     let timed_out = error.timed_out();
@@ -494,6 +521,8 @@ struct StepSix<'c> {
 /// What steps 4 to 6 read and judge, after `shipcraft pr` ended.
 struct Judge<'j> {
     hosting: &'j dyn Hosting,
+    /// Item 157: the item, for the Next line of a PR in the wrong state.
+    id: &'j str,
     /// The base whose config gives the CI mode (item 118).
     base: &'j str,
     branch: &'j str,
@@ -788,7 +817,7 @@ impl Judge<'_> {
             return Err(self.orq(
                 &format!("PR #{n} for {branch} is {state}, not open"),
                 "shipmaster waits for the merge only on an open PR whose CI and review it read",
-                &next,
+                &state_next(self.id, branch, &pr, head),
             ));
         }
         if pr.head() != head {
@@ -798,7 +827,7 @@ impl Judge<'_> {
                     pr.head().as_str()
                 ),
                 "shipmaster reads CI and review only for the commit whose lock closed",
-                &next,
+                &state_next(self.id, branch, &pr, head),
             ));
         }
         // Item 015 choice 13: the rounds rebuilt from the journal, once, before this head.
@@ -1186,6 +1215,7 @@ impl PrStage<'_> {
         };
         let judge = Judge {
             hosting: self.ports.hosting,
+            id: self.id,
             base: self.base,
             branch: self.branch,
             head,
@@ -1299,6 +1329,7 @@ impl PrStage<'_> {
             // 4 to 6. The facts, never Shipcraft's words (choices 5 and 6).
             let judge = Judge {
                 hosting: ports.hosting,
+                id: self.id,
                 base: self.base,
                 branch,
                 head,
@@ -1657,6 +1688,7 @@ impl PrStage<'_> {
             _ => {
                 let judge = Judge {
                     hosting: self.ports.hosting,
+                    id: self.id,
                     base: self.base,
                     branch,
                     head: c,
