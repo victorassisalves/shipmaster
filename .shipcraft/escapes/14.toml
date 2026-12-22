@@ -1,0 +1,13 @@
+# Escaped defect 14. Close it with `shipcraft escape close 14` and the mechanism that stops it from coming back.
+from = "item 006 (PR 11); found 2026-12-11 by item 067's audit of main (item 067's doc); POC-058 E14; fixed by item 067 (PR 109)"
+repro = "crates/shipmaster-cli/tests/run_write_set.rs"
+class = "git side-effect write (new)"
+found_on = "765ffd7fb8321d2551ddc59704d9dfcb38eb76d7"
+date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-cli/tests/run_write_set.rs"
+test = "worktree_read_leaves_the_main_index_untouched"
+date = "2026-12-22"
+sha = "25b8892e001d2a25d988c8e7b95e0b87f3800b9d"

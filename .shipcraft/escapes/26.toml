@@ -1,0 +1,13 @@
+# Escaped defect 26. Close it with `shipcraft escape close 26` and the mechanism that stops it from coming back.
+from = "item 005 (PR 10); found 2026-12-08 in follow-up notes, item 044's live check (see item 045's lock); POC-058 E26; fixed by item 045 (PR 70)"
+repro = "crates/shipmaster-adapter-agent/tests/session_tmp.rs"
+class = "sandbox/tmp isolation (new)"
+found_on = "81101dd28b6639ed65d1685fc5b49e8f21119031"
+date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-adapter-agent/tests/session_tmp.rs"
+test = "codex_gets_a_fresh_writable_tmpdir_beside_output_and_cleans_it"
+date = "2026-12-22"
+sha = "25b8892e001d2a25d988c8e7b95e0b87f3800b9d"

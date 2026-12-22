@@ -1,0 +1,13 @@
+# Escaped defect 20. Close it with `shipcraft escape close 20` and the mechanism that stops it from coming back.
+from = "item 030 (PR 42); found 2026-12-08 in follow-up notes (see item 036's doc) (order against the merge not established); POC-058 E20; fixed by item 036 (PR 52)"
+repro = "crates/shipmaster-cli/tests/queue.rs"
+class = "lock/slot rule regression (new)"
+found_on = "936b82955a72d7b54791f77f9d0f94c5965597d0"
+date = "2026-12-22"
+
+[closed]
+kind = "contract-rule"
+file = "docs/items/item-030-queue-loop.md"
+section = "Limits and open points for later items (not tested here)"
+date = "2026-12-22"
+sha = "25b8892e001d2a25d988c8e7b95e0b87f3800b9d"

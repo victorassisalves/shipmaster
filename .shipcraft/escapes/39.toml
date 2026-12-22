@@ -1,0 +1,6 @@
+# Escaped defect 39. Close it with `shipcraft escape close 39` and the mechanism that stops it from coming back.
+from = "not established (older than item 137; items 078 and 101 stop rules); found 2026-12-16 by the check of item 137; POC-058 E39"
+repro = "docs/escapes/repro/poc058-E39.md"
+class = "signals"
+found_on = "d15b3a7fa7d037dceb1434661cd4c0e4c738ed23"
+date = "2026-12-22"

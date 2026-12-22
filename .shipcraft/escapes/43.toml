@@ -1,0 +1,6 @@
+# Escaped defect 43. Close it with `shipcraft escape close 43` and the mechanism that stops it from coming back.
+from = "item 057 (PR 94); found 2026-12-21 in follow-up notes after item 105; POC-058 E43"
+repro = "docs/escapes/repro/poc058-E43.md"
+class = "non-UTF-8 argv"
+found_on = "ae76b50f9ae3811f8bea80f2cb72b5fb1c8f468d"
+date = "2026-12-22"

@@ -1,0 +1,6 @@
+# Escaped defect 38. Close it with `shipcraft escape close 38` and the mechanism that stops it from coming back.
+from = "item 096 (PR 148); found 2026-12-15 by GitHub CI on PR 188; POC-058 E38"
+repro = "docs/escapes/repro/poc058-E38.md"
+class = "signals"
+found_on = "653347150ecdc7fec8f194fee2cab02c0a63c62d"
+date = "2026-12-22"

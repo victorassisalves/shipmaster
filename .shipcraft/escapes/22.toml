@@ -1,0 +1,13 @@
+# Escaped defect 22. Close it with `shipcraft escape close 22` and the mechanism that stops it from coming back.
+from = "item 038 (PR 56); found 2026-12-08 in follow-up notes (order against the merge not established); POC-058 E22; fixed by item 039 (PR 58)"
+repro = "crates/shipmaster-core/tests/repair_report_dir.rs"
+class = "file vs dir"
+found_on = "d325d7047e37c90c7ce4d489f56446edfbf32a42"
+date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-core/tests/repair_report_dir.rs"
+test = "directory_report_in_dirty_or_committed_paths_refuses_before_generic_dirty_rule"
+date = "2026-12-22"
+sha = "25b8892e001d2a25d988c8e7b95e0b87f3800b9d"

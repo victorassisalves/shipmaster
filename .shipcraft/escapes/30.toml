@@ -1,0 +1,13 @@
+# Escaped defect 30. Close it with `shipcraft escape close 30` and the mechanism that stops it from coming back.
+from = "item 069 (PR 114); found 2026-12-12 in follow-up notes (see item 071's lock); POC-058 E30; fixed by item 071 (PR 116)"
+repro = "crates/shipmaster-core/tests/item_lock_since.rs"
+class = "race/concurrency (new)"
+found_on = "d053074c198e2ceb33b2fe766f2d630003919b72"
+date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-core/tests/item_lock_since.rs"
+test = "the_try_that_takes_the_lock_records_the_clock_read_right_before_it"
+date = "2026-12-22"
+sha = "25b8892e001d2a25d988c8e7b95e0b87f3800b9d"

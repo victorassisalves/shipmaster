@@ -1,0 +1,13 @@
+# Escaped defect 9. Close it with `shipcraft escape close 9` and the mechanism that stops it from coming back.
+from = "item 031 (PR 46); found 2026-12-09 by the probe of PR 46, record pr46-fc32c57b9eae-F1; POC-058 E09; fixed by item 061 (PR 103)"
+repro = "crates/shipmaster-adapter-git/tests/remote_base_symlinks.rs"
+class = "symlinks"
+found_on = "a39c229a5727f1f4ba4aa7b54c2a1cbb35761d08"
+date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-adapter-git/tests/remote_base_symlinks.rs"
+test = "symlinked_remote_origin_rejects_reads_and_fetches_without_moving_local_main"
+date = "2026-12-22"
+sha = "25b8892e001d2a25d988c8e7b95e0b87f3800b9d"
