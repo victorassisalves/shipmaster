@@ -40,6 +40,8 @@ fn clean_command(program: &str, project: &Path, home: &Path) -> Command {
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
         .env("HOME", home)
+        // ADR-018 decision 9: env_clear already drops XDG_DATA_HOME.
+        .env("SHIPMASTER_HOME", home.with_file_name("shipmaster-home"))
         .current_dir(project)
         .stdin(Stdio::null());
     command

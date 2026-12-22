@@ -9,6 +9,14 @@ const VERSION: &str = include_str!("../../../version.txt");
 fn run(args: &[&str]) -> Output {
     Command::new(BIN)
         .env_remove("HOME")
+        // ADR-018 decision 9: a scratch data folder, never the real one.
+        .env(
+            "SHIPMASTER_HOME",
+            Path::new(env!("CARGO_TARGET_TMPDIR"))
+                .join(format!("program-name-{}", std::process::id()))
+                .join("shipmaster-home"),
+        )
+        .env_remove("XDG_DATA_HOME")
         .env_remove("ORQ_SESSION")
         .env_remove("SHIPMASTER_SESSION")
         .args(args)

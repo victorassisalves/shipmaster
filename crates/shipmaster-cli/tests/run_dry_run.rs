@@ -76,6 +76,8 @@ fn invoke(temp: &Temp, args: &[&str]) -> Output {
     Command::new(BIN)
         .args(args)
         .env("PATH", std::env::join_paths(paths).unwrap())
+        .env("SHIPMASTER_HOME", temp.root.join("shipmaster-home"))
+        .env_remove("XDG_DATA_HOME")
         .output()
         .unwrap()
 }
@@ -207,6 +209,8 @@ fn missing_shipcraft_on_child_path_is_an_orq_refusal() {
     let output = Command::new(BIN)
         .args(["run", project.to_str().unwrap(), "002", "--dry-run"])
         .env("PATH", empty)
+        .env("SHIPMASTER_HOME", temp.root.join("shipmaster-home"))
+        .env_remove("XDG_DATA_HOME")
         .output()
         .unwrap();
     refusal(
