@@ -14,6 +14,28 @@ const VERSION: u64 = 1;
 /// The longest holder text accepted; one more byte is read to tell a longer one.
 const MAX_TEXT: u64 = 4096;
 
+/// Item 152: the short-lived lock for edits, separate from the running queue's lock.
+pub struct QueueEditLock {
+    _folder: PathBuf,
+}
+
+/// Holds the edit lock until dropped.
+pub struct QueueEditGuard {
+    _file: Option<File>,
+}
+
+impl QueueEditLock {
+    pub fn new(folder: &Path) -> QueueEditLock {
+        Self {
+            _folder: folder.into(),
+        }
+    }
+
+    pub fn hold(&self, _wait: std::time::Duration) -> Result<QueueEditGuard, ToolError> {
+        Err(failed("not built yet".into()))
+    }
+}
+
 /// The pid and time named by a queue lock's text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QueueHolder {
