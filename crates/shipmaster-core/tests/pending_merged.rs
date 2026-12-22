@@ -420,22 +420,7 @@ fn a_merged_item_still_checked_out_is_closed_after_its_checkout() {
                 }
             }
             let (status, before) = pending(&f, &["901"]);
-            // A branch elsewhere is not the item's own worktree: step 5 marks ok_end done.
-            if layout == "elsewhere" && result == EndOk {
-                assert!(before.entries().is_empty());
-                for project in ["p2", "p1"] {
-                    assert_eq!(
-                        before.clone().with_merges(
-                            &status,
-                            project,
-                            &merged_read(),
-                            Path::new(PROGRAM)
-                        ),
-                        before
-                    );
-                }
-                continue;
-            }
+            // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
             assert_eq!(before.entries().len(), 1, "{layout} {reason}");
             // The old-layout rule precedes ok_end and is not looked up for merges.
             let old_ok_end = layout == "old" && result == EndOk;
@@ -466,21 +451,17 @@ fn with_no_checkout_the_command_closes_the_item() {
     for (phase, result) in [(Fix, Refused), (Green, Failed), (Green, EndOk)] {
         let mut f = Fakes::new("p1");
         f.item("901", Areas::whole());
-        // With its branch kept and no checkout, ok_end is done (item choice 7).
+        // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
         if result == EndOk {
             f.branches(&["item/901-w"]);
         }
         f.rows(work("901", phase, result, Some(LOCK_PATH)));
         let (status, before) = pending(&f, &["901"]);
-        assert_eq!(before.entries().len(), usize::from(result != EndOk));
+        assert_eq!(before.entries().len(), 1);
         let after = before
             .clone()
             .with_merges(&status, "p1", &merged_read(), Path::new(PROGRAM));
-        if result == EndOk {
-            assert_eq!(after, before);
-        } else {
-            close_entry(&before.entries()[0], &after.entries()[0], Some(21), false);
-        }
+        close_entry(&before.entries()[0], &after.entries()[0], Some(21), false);
     }
 }
 #[test]

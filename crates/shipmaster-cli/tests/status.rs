@@ -474,6 +474,8 @@ fn a_left_branch_needs_a_person_unless_the_journal_says_done() {
     f.rows(&[
         start("902", "green", 1, T0),
         end("902", "green", 1, T1, "ok"),
+        // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
+        json!({"v":1,"kind":"merged","item":"902","at":"2026-12-10T11:00:00.000Z","pr":13,"head":"a".repeat(40),"merge_commit":"b".repeat(40),"branch":"item/902-w","lock":null}),
     ]);
     f.queue(false, &["p1 901", "p1 902", "p1 903"], &[], &[]);
     f.entries(&[

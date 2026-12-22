@@ -205,7 +205,9 @@ fn only_fresh_now_is_gated_and_unrecorded_card_is_unread() {
             item("903", &["c"]).with_card(absent),
             item("904", &["d"])
                 .with_branch()
-                .with_rows(&[s("904", Green, 1), e("904", Green, 1, AR::Ok)]),
+                .with_rows(&[s("904", Green, 1), e("904", Green, 1, AR::Ok)])
+                // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
+                .with_merged(),
             item("905", &["e"]).with_rows(&[s("905", Red, 1), e("905", Red, 1, AR::Refused)]),
         ],
     )];

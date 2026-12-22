@@ -384,7 +384,10 @@ fn fresh_and_done_items_are_absent() {
         f.item(&f.p1, i);
     }
     f.c.git_ok(&f.p1, &["branch", "item/902-w"]);
-    f.rows(&f.p1, &pair("902", "green", "ok"));
+    // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
+    let mut rows = pair("902", "green", "ok");
+    rows.push(json!({"v":1,"kind":"merged","item":"902","at":"2026-12-10T11:00:00.000Z","pr":13,"head":"a".repeat(40),"merge_commit":"b".repeat(40),"branch":"item/902-w","lock":null}));
+    f.rows(&f.p1, &rows);
     f.one(&["p1 901", "p1 902"]);
     assert_eq!(lines(&f.pending(false)), [f.header(), f.last(0)]);
     let j = f.json();

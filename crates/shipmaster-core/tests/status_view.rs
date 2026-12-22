@@ -731,6 +731,13 @@ fn setup7() -> (QueueSpec, Vec<ProjectView>) {
         e("905", Green, 2, 1000, Interrupted),
     ]);
     f.rows(rows);
+    // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
+    let journal = f.journal.answer.as_mut().unwrap().as_mut().unwrap();
+    let sha = Sha::parse(&"a".repeat(40)).unwrap();
+    *journal = journal.clone().with_merges(vec![(
+        journal.rows().len(),
+        MergeRow::new("902", t(2000), 13, sha, sha, "item/902-b", None),
+    )]);
     let ids: Vec<String> = (901..=909).map(|i| i.to_string()).collect();
     for i in &ids {
         f.item(i, Areas::whole());

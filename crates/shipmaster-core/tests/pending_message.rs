@@ -682,7 +682,8 @@ fn the_merge_wait_tells_a_note_from_a_plain_retry() {
 #[test]
 fn a_finished_item_never_shows_queued() {
     for note in [false, true] {
-        for kind in ["merged", "merged-worktree", "closed", "ok-branch"] {
+        // Item 158 (E40): an `ok` end with a branch and no worktree is not done without a merge.
+        for kind in ["merged", "merged-worktree", "closed"] {
             for spent in [false, true] {
                 if kind == "merged-worktree" && !spent {
                     continue;
@@ -696,10 +697,6 @@ fn a_finished_item_never_shows_queued() {
                 }
                 if kind == "closed" {
                     closed(&mut f);
-                }
-                if kind == "ok-branch" {
-                    f.rows(vec![e("901", Green, 1, 1, EndOk)]);
-                    f.branches(&["item/901-w"]);
                 }
                 let a = answer(Some(1), 10, note);
                 let answers = [a.clone()];
