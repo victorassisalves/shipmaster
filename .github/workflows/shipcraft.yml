@@ -78,13 +78,13 @@ jobs:
           print("run=" + ("true" if mode == os.environ["PUBLISHER"] else "false"))
           PY
 
-      # No Linux release asset: build Shipcraft v2.99.0 from its public repository,
+      # No Linux release asset: build Shipcraft v2.100.0 from its public repository,
       # pinned to the tag's commit. Bump with shipcraft_min.
       - name: Build Shipcraft
         if: steps.layer.outputs.run == 'true'
         env:
           SHIPCRAFT_GIT: https://github.com/victorassisalves/shipcraft.git
-          SHIPCRAFT_SHA: ea7b681662c96371e921e03858da3a531d2e5a05 # v2.99.0
+          SHIPCRAFT_SHA: f3141461860a7049dba465f4f2fe87747872b3f0 # v2.100.0
         run: |
           rustup toolchain install
           src="$RUNNER_TEMP/shipcraft-src"
