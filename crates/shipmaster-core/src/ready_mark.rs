@@ -275,6 +275,11 @@ fn started(item: &crate::ItemStatus) -> Option<String> {
         Some("a shipmaster run holds it".into())
     } else if item.run_lock_error().is_some() {
         Some("its run lock cannot be read".into())
+    } else if item.item_lock().is_some_and(ItemLockState::held) {
+        // Item 106: a queue's item lock, which only `item ready` reads.
+        Some("a shipmaster queue holds its item lock".into())
+    } else if item.item_lock_error().is_some() {
+        Some("its item lock cannot be read".into())
     } else if let Some(path) = item.worktree() {
         Some(format!("git lists its worktree {}", path.display()))
     } else if item.checked_out() {

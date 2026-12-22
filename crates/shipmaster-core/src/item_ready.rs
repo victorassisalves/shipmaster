@@ -15,3 +15,7 @@ pub fn item_ready_session_refusal(marker: &str) -> Refusal {
     )
     .with_kind(RefusalCode::ItemInAgentSession)
 }
+
+/// Item 106: the document `shipmaster item ready --json` prints.
+pub const ITEM_READY_SCHEMA: &str = "shipmaster-item-ready";
+pub const ITEM_READY_VERSION: u32 = 1;

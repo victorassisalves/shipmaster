@@ -156,19 +156,98 @@ pub fn queue_file(
     if env.agent_session {
         return Ok(None);
     }
+    search(command, home, cwd, false)
+}
+
+/// Item 106: the end of each `Next:` line of `queue_file_not_listed`.
+pub const GIVE_INSTALLATION: &str = "; or give shipmaster an installation queue: shipmaster queue import moves a listed queue file there, and shipmaster project add <path> adds a project to it";
+
+/// Item 106: the queue file `shipmaster item ready` writes (choice 2): the installation
+/// queue when it is there, else item 142's listed file; every refusal of the list has the
+/// code `queue_file_not_listed` (choice 4). The session is checked before.
+pub fn ready_queue(rule: DataRule, vars: &HomeVars, cwd: &Path) -> Result<FoundQueue, Refusal> {
+    let data = data_folder(rule, vars)?;
+    if let Some(data) = &data
+        && let Some(file) = installation_file(data)?
+    {
+        return Ok(FoundQueue {
+            file,
+            installation: true,
+        });
+    }
+    let home = home_folder(vars.home.clone());
+    if let Some(file) = search("item ready", home.as_deref(), cwd, true)? {
+        return Ok(FoundQueue {
+            file,
+            installation: false,
+        });
+    }
+    let list = home.map_or("$HOME/.shipmaster/queues".to_owned(), |home| {
+        clean(&QueuePaths::new(&home).file().display().to_string())
+    });
+    let installation = data.map_or(
+        "queue/queue.toml in shipmaster's data folder".to_owned(),
+        |data| {
+            let data: PathBuf = data.components().collect();
+            clean(&data.join("queue/queue.toml").display().to_string())
+        },
+    );
+    Err(Refusal::new(
+        "shipmaster",
+        &format!("shipmaster item ready finds no installation queue and no queue file in {list}"),
+        &format!("it uses the installation queue, {installation}, when it exists, else the one file of that list that names the project of the working folder, as shipmaster wait does, and there is neither"),
+        &format!("run shipmaster start <file> once with the queue file's path, which adds it to the list and starts its items, then run shipmaster item ready again from the project's folder{GIVE_INSTALLATION}"),
+    )
+    .with_kind(RefusalCode::QueueFileNotListed))
+}
+
+/// Item 142's search of the list; `ready` gives `item ready`'s `Next:` lines and code
+/// (item 106, choice 4).
+fn search(
+    command: &str,
+    home: Option<&Path>,
+    cwd: &Path,
+    ready: bool,
+) -> Result<Option<PathBuf>, Refusal> {
+    let refused = |what: &str, why: &str, next: String, ready_next: &str| {
+        if ready {
+            Refusal::new(
+                "shipmaster",
+                what,
+                why,
+                &format!("{ready_next}{GIVE_INSTALLATION}"),
+            )
+            .with_kind(RefusalCode::QueueFileNotListed)
+        } else {
+            Refusal::new("shipmaster", what, why, &next)
+        }
+    };
     let Some(home) = home else {
         return Ok(None);
     };
     let paths = QueuePaths::new(home);
     let list = clean(&paths.file().display().to_string());
     let lines = paths.read().map_err(|error| {
-        Refusal::new(
-            "shipmaster",
+        refused(
             &format!("the list of queue files {list} cannot be read"),
             &clean(&detail(error)),
-            &format!("give the queue file's path: shipmaster {command} <file>; or fix the list"),
+            format!("give the queue file's path: shipmaster {command} <file>; or fix the list"),
+            "fix the list, then run shipmaster item ready again",
         )
     })?;
+    // Item 106: for `item ready`, a list of blank and comment lines is an empty one.
+    let lines: Vec<PathBuf> = if ready {
+        lines
+            .into_iter()
+            .filter(|line| {
+                let text = line.to_string_lossy();
+                let text = text.trim();
+                !text.is_empty() && !text.starts_with('#')
+            })
+            .collect()
+    } else {
+        lines
+    };
     if lines.is_empty() {
         return Ok(None);
     }
@@ -189,7 +268,8 @@ pub fn queue_file(
                 continue;
             }
         };
-        if let Some(why) = holder(&spec, &held) {
+        // Item 106: `item ready` only reads the list, so a project that holds it is no reason.
+        if !ready && let Some(why) = holder(&spec, &held) {
             unusable.push((line, why));
             continue;
         }
@@ -220,13 +300,13 @@ pub fn queue_file(
             if let Some((line, reason)) = unusable.first() {
                 why += &format!(": {}: {reason}", clean(&line.display().to_string()));
             }
-            Err(Refusal::new(
-                "shipmaster",
+            Err(refused(
                 &format!("no queue file in {list} names the project of {shown_cwd}"),
                 &why,
-                &format!(
+                format!(
                     "give the queue file's path: shipmaster {command} <file>; if the list does not have it, shipmaster queue <file> adds it, and also starts its items"
                 ),
+                "run shipmaster item ready from the folder of a project the queue file names; if the list does not have the file, shipmaster start <file> adds it, and also starts its items",
             ))
         }
         n => {
@@ -234,13 +314,13 @@ pub fn queue_file(
                 .iter()
                 .map(|file| clean(&file.display().to_string()))
                 .collect();
-            Err(Refusal::new(
-                "shipmaster",
+            Err(refused(
                 &format!("{n} queue files name the project of {shown_cwd}"),
                 &format!("{list} holds {}", shown.join(", ")),
-                &format!(
+                format!(
                     "give the one you mean: shipmaster {command} <file>; or remove every line that leads to the old one from the list"
                 ),
+                "remove every line that leads to the old one from the list, then run shipmaster item ready again",
             ))
         }
     }
@@ -298,7 +378,7 @@ fn places(path: &Path) -> Vec<PathBuf> {
     places
 }
 
-fn detail(error: ToolError) -> String {
+pub(crate) fn detail(error: ToolError) -> String {
     match error {
         ToolError::Failed { detail, .. }
         | ToolError::TimedOut { detail, .. }
@@ -310,7 +390,7 @@ fn detail(error: ToolError) -> String {
 }
 
 /// The text with its control characters dropped, but tab.
-fn clean(text: &str) -> String {
+pub(crate) fn clean(text: &str) -> String {
     text.chars()
         .filter(|c| *c == '\t' || !c.is_control())
         .collect()

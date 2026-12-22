@@ -189,6 +189,23 @@ pub fn item_new_document(new: &ItemNew) -> Value {
     })
 }
 
+/// Item 106: the `shipmaster-item-ready` document, version 1.
+pub fn item_ready_document(ready: &crate::item::ItemReady) -> Value {
+    json!({
+        "schema": shipmaster_core::ITEM_READY_SCHEMA,
+        "version": shipmaster_core::ITEM_READY_VERSION,
+        "file": ready.file().display().to_string(),
+        "project": ready.project(),
+        "item": ready.id(),
+        "from": ready.from(),
+        "changed": ready.changed(),
+        "position": ready.position(),
+        "queue_runs": ready.queue_runs(),
+        "next_command": ready.next_command(),
+        "text": ready.summary(),
+    })
+}
+
 /// Item 103: the `shipmaster-item-check` document, version 1.
 pub fn item_check_document(check: &ItemCheck) -> Value {
     let spec = check.spec();
