@@ -361,6 +361,12 @@ pub mod refusal_code {
     /// Item 153: `SHIPMASTER_HOME` is not an absolute path, or the installation queue's place
     /// is a link or not of its kind.
     pub const INSTALLATION_HOME_INVALID: &str = "installation_home_invalid";
+    /// Item 154: the kinds of `shipmaster item ready` (item 106).
+    pub const QUEUE_FILE_NOT_LISTED: &str = "queue_file_not_listed";
+    pub const QUEUE_PROJECT_UNKNOWN: &str = "queue_project_unknown";
+    pub const ITEM_NOT_READY: &str = "item_not_ready";
+    pub const QUEUE_FILE_CHANGED: &str = "queue_file_changed";
+    pub const QUEUE_WRITE_FAILED: &str = "queue_write_failed";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
@@ -397,6 +403,11 @@ pub enum RefusalCode {
     ItemIdTaken,
     ItemWriteFailed,
     InstallationHomeInvalid,
+    QueueFileNotListed,
+    QueueProjectUnknown,
+    ItemNotReady,
+    QueueFileChanged,
+    QueueWriteFailed,
 }
 impl RefusalCode {
     /// Every code, in the order of `refusal_code`'s constants.
@@ -430,6 +441,11 @@ impl RefusalCode {
         Self::ItemIdTaken,
         Self::ItemWriteFailed,
         Self::InstallationHomeInvalid,
+        Self::QueueFileNotListed,
+        Self::QueueProjectUnknown,
+        Self::ItemNotReady,
+        Self::QueueFileChanged,
+        Self::QueueWriteFailed,
     ];
     /// The code's name: the `refusal_code` constant of the same name.
     pub fn as_str(self) -> &'static str {
@@ -463,6 +479,11 @@ impl RefusalCode {
             Self::ItemIdTaken => refusal_code::ITEM_ID_TAKEN,
             Self::ItemWriteFailed => refusal_code::ITEM_WRITE_FAILED,
             Self::InstallationHomeInvalid => refusal_code::INSTALLATION_HOME_INVALID,
+            Self::QueueFileNotListed => refusal_code::QUEUE_FILE_NOT_LISTED,
+            Self::QueueProjectUnknown => refusal_code::QUEUE_PROJECT_UNKNOWN,
+            Self::ItemNotReady => refusal_code::ITEM_NOT_READY,
+            Self::QueueFileChanged => refusal_code::QUEUE_FILE_CHANGED,
+            Self::QueueWriteFailed => refusal_code::QUEUE_WRITE_FAILED,
         }
     }
     /// The code named exactly `name`; `None` for any other text, `usage` included.
@@ -489,6 +510,8 @@ pub mod refusal_arg {
     pub const ACTION: &str = "action";
     pub const ITEM: &str = "item";
     pub const FILES: &str = "files";
+    /// Item 154: the codes of the blocks that keep an item from being ready.
+    pub const BLOCKED_BY: &str = "blocked_by";
 }
 pub const ERROR_SCHEMA: &str = "shipmaster-error";
 pub const ERROR_VERSION: u32 = 1;
@@ -3140,3 +3163,5 @@ mod ready;
 pub use ready::*;
 mod item_new;
 pub use item_new::*;
+mod item_ready;
+pub use item_ready::*;

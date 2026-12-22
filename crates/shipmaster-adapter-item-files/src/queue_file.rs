@@ -26,6 +26,20 @@ impl QueueFile {
     pub fn new() -> QueueFile {
         Self { _private: () }
     }
+
+    /// Item 154: every check of `read` on `text` as the file `file` holds it, taken as its
+    /// one hard link; a text over 1 MiB is refused as `read` refuses a larger file.
+    pub fn check_text(&self, file: &Path, text: &str) -> Result<QueueSpec, QueueRefused> {
+        let f = show(&file.display().to_string());
+        if text.len() as u64 > MAX_BYTES {
+            let why = format!("{f} would be larger than 1 MiB");
+            return Err(QueueRefused::new(unreadable(&f, &why), None));
+        }
+        let canonical =
+            fs::canonicalize(file).map_err(|e| QueueRefused::new(missing_or(&f, e), None))?;
+        check(file, &f, &canonical, 1, text.as_bytes())
+            .map_err(|r| QueueRefused::new(r, Some(text.as_bytes())))
+    }
 }
 impl QueueSource for QueueFile {
     fn read(&self, file: &Path) -> Result<QueueSpec, QueueRefused> {
@@ -68,15 +82,17 @@ fn io_error(f: &str, error: &std::io::Error) -> Refusal {
 
 /// Step 1 up to the bytes: the canonical file, its link count and at most 1 MiB, all
 /// from one open handle.
+fn missing_or(f: &str, e: std::io::Error) -> Refusal {
+    if e.kind() == ErrorKind::NotFound {
+        unreadable(f, &format!("{f} does not exist"))
+            .with_kind(shipmaster_core::RefusalCode::QueueFileMissing)
+    } else {
+        io_error(f, &e)
+    }
+}
+
 fn read_bytes(file: &Path, f: &str) -> Result<(PathBuf, u64, Vec<u8>), Refusal> {
-    let missing_or = |e: std::io::Error| {
-        if e.kind() == ErrorKind::NotFound {
-            unreadable(f, &format!("{f} does not exist"))
-                .with_kind(shipmaster_core::RefusalCode::QueueFileMissing)
-        } else {
-            io_error(f, &e)
-        }
-    };
+    let missing_or = |e: std::io::Error| missing_or(f, e);
     let canonical = fs::canonicalize(file).map_err(missing_or)?;
     let not_regular = || unreadable(f, &format!("{f} is not a regular file"));
     // Item 034: the path's kind before any open, so a FIFO (whose open waits for a writer),
@@ -557,4 +573,9 @@ fn bad_entry(f: &str, key: &str, e: &str) -> Refusal {
             show(e)
         ),
     )
+}
+
+/// Item 154: the reader's rule for a project's name.
+pub fn is_project_name(name: &str) -> bool {
+    is_name(name, b'-')
 }
