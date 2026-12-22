@@ -1,0 +1,13 @@
+{
+  "changed": true,
+  "file": "<root>/my queues/q.toml",
+  "from": "next",
+  "item": "901",
+  "next_command": "shipmaster start '<root>/my queues/q.toml'",
+  "position": 2,
+  "project": "p1",
+  "queue_runs": false,
+  "schema": "shipmaster-item-ready",
+  "text": "shipmaster item ready: moved \"p1 901\" from next to the end of now in <root>/my queues/q.toml; it is entry 2 of now",
+  "version": 1
+}
