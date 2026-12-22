@@ -77,9 +77,14 @@ fn locked<T, C>(
     // 2. The checkout's git dir.
     let git_dir = ports.dirs.git_dir().map_err(|e| before.tool(e))?;
 
-    // Item 156: the checkout's first reads, before any write, when no run holds the lock.
-    if ports.lock.free(&git_dir) {
-        first(&plan, &git_dir)?;
+    // Item 156: the checkout's first reads, before any write, when no run holds the lock. A
+    // run that took the lock while they ran may have changed the checkout under them: then
+    // their refusal is dropped and the lock below names that run.
+    if ports.lock.free(&git_dir)
+        && let Err(refusal) = first(&plan, &git_dir)
+        && ports.lock.free(&git_dir)
+    {
+        return Err(refusal);
     }
 
     // 3. The run lock.

@@ -843,10 +843,39 @@ impl RunLock for JournalFiles {
             release_file(file);
         }
     }
-    /// Item 156: free unless item 028's probe, which writes nothing, names a holder.
+    /// Item 156: free unless item 028's probe, which writes nothing, names a holder, or the
+    /// OS lock on `run.lock` is held. The probe passes over an empty file, which a run holds
+    /// between taking the lock and writing its line, and between emptying it and letting go.
     fn free(&self, git_dir: &Path) -> bool {
         use shipmaster_core::RunLockProbe;
-        !matches!(self.probe_run_lock(git_dir), Ok(Some(_)))
+        if matches!(self.probe_run_lock(git_dir), Ok(Some(_))) {
+            return false;
+        }
+        !run_lock_held(git_dir)
+    }
+}
+
+/// Item 156: `true` when a regular `run.lock` in `git_dir` cannot take a shared lock now, that
+/// is a run holds it. It opens the file for reading only and creates nothing.
+fn run_lock_held(git_dir: &Path) -> bool {
+    let path = git_dir.join("orq").join("run.lock");
+    match fs::symlink_metadata(&path) {
+        Ok(meta) if meta.file_type().is_file() => {}
+        _ => return false,
+    }
+    let Ok(file) = File::open(&path) else {
+        return false;
+    };
+    if !file.metadata().is_ok_and(|meta| meta.file_type().is_file()) {
+        return false;
+    }
+    match file.try_lock_shared() {
+        Ok(()) => {
+            let _ = file.unlock();
+            false
+        }
+        Err(TryLockError::WouldBlock) => true,
+        Err(TryLockError::Error(_)) => false,
     }
 }
 
