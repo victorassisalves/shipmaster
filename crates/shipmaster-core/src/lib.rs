@@ -361,6 +361,11 @@ pub mod refusal_code {
     /// Item 153: `SHIPMASTER_HOME` is not an absolute path, or the installation queue's place
     /// is a link or not of its kind.
     pub const INSTALLATION_HOME_INVALID: &str = "installation_home_invalid";
+    pub const QUEUE_FILE_NOT_LISTED: &str = "queue_file_not_listed";
+    pub const QUEUE_PROJECT_UNKNOWN: &str = "queue_project_unknown";
+    pub const ITEM_NOT_READY: &str = "item_not_ready";
+    pub const QUEUE_FILE_CHANGED: &str = "queue_file_changed";
+    pub const QUEUE_WRITE_FAILED: &str = "queue_write_failed";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
@@ -3140,3 +3145,6 @@ mod ready;
 pub use ready::*;
 mod item_new;
 pub use item_new::*;
+
+mod item_ready;
+pub use item_ready::*;

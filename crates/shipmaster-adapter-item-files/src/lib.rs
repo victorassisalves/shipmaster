@@ -718,7 +718,7 @@ impl shipmaster_core::PackFiles for ItemFiles {
 }
 
 mod queue_file;
-pub use queue_file::QueueFile;
+pub use queue_file::{QueueFile, is_project_name};
 mod queue_edit;
 pub use queue_edit::{MoveError, QueueMove, ReplaceError, move_to_now, replace_file};
 mod ready;

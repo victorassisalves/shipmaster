@@ -23,6 +23,10 @@ pub struct QueueFile {
     _private: (),
 }
 impl QueueFile {
+    pub fn check_text(&self, _file: &Path, _text: &str) -> Result<QueueSpec, QueueRefused> {
+        Err(QueueRefused::new(Refusal::new("", "", "", ""), None))
+    }
+
     pub fn new() -> QueueFile {
         Self { _private: () }
     }
@@ -557,4 +561,8 @@ fn bad_entry(f: &str, key: &str, e: &str) -> Refusal {
             show(e)
         ),
     )
+}
+
+pub fn is_project_name(_name: &str) -> bool {
+    false
 }
