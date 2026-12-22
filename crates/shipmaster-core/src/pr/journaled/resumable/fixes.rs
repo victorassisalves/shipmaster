@@ -37,7 +37,8 @@ pub fn run_with_fixes_events(
         timeout,
         poll,
     };
-    locked(project, item, resume.journal, |plan, git_dir| {
+    let first = |plan: &Plan, git_dir: &Path| first_reads(plan, git_dir, base, resume);
+    locked(project, item, resume.journal, first, |plan, git_dir| {
         resumable(plan, git_dir, &settings, resume, Some(ports), progress)
     })
 }

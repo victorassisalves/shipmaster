@@ -843,6 +843,11 @@ impl RunLock for JournalFiles {
             release_file(file);
         }
     }
+    /// Item 156: free unless item 028's probe, which writes nothing, names a holder.
+    fn free(&self, git_dir: &Path) -> bool {
+        use shipmaster_core::RunLockProbe;
+        !matches!(self.probe_run_lock(git_dir), Ok(Some(_)))
+    }
 }
 
 /// The detail of an item id that cannot name a folder under `orq/items` (item 018), or `None`.
