@@ -1151,7 +1151,8 @@ fn existing_branch_and_dirty_resume_have_exact_refusals_and_close_only_once() {
     );
     assert_eq!(c.git(&["branch", "--show-current"]), "main");
     no_runs(&c);
-    empty_lock(&c);
+    // Item 156: a refusal before the branch leaves no run lock and no journal.
+    assert!(!c.project.join(".git/orq").exists());
     c.git(&["switch", b]);
     c.write("README.md", "local edit");
     let start = start_row("901", "green", &json!("2026-12-06T14:03:07.120Z"));

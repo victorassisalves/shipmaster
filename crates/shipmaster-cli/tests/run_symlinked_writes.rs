@@ -47,7 +47,8 @@ fn prepare(c: &Case) {
             &format!("echo {name} >> {}\nexit 97", quote(&c.root.join("ran"))),
         );
     }
-    c.write("notes.txt", "n\n");
+    // Item 156: the tree is clean, so the checkout's checks pass before the run lock;
+    // the link is what refuses the run, and a fake that ran would show a run past it.
 }
 fn orq(c: &Case, args: &[&str]) -> Output {
     let mut cmd = c.clean_command(

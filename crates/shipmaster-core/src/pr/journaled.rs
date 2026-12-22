@@ -51,18 +51,22 @@ pub fn run_journaled(
     progress: &mut dyn FnMut(&str),
 ) -> Result<ItemRun, Refusal> {
     let progress = &mut |event: &RunEvent| progress(&event.to_string());
-    locked(project, item, ports, |plan, _git_dir| {
+    let vcs = ports.pr.green.run.vcs;
+    let first = |plan: &Plan, _git_dir: &Path| checkout_in(plan, base, vcs, false);
+    locked(project, item, ports, first, |plan, _git_dir| {
         journaled(plan, base, timeout, poll, ports, progress)
     })
 }
 
 /// Steps 1 to 3 and 8: `dry_run`, the git dir and the run lock, then `body` with the plan and
 /// the git dir while the lock is held; every return of `body` releases the lock, as the last
-/// port call.
-fn locked<T>(
+/// port call. Item 156: when the lock port knows that no run holds the lock, `first` runs
+/// the checkout's reads once before the lock, so their refusal writes nothing.
+fn locked<T, C>(
     project: &str,
     item: &str,
     ports: &JournalPorts<'_>,
+    first: impl FnOnce(&Plan, &Path) -> Result<C, Refusal>,
     body: impl FnOnce(Plan, &Path) -> Result<T, Refusal>,
 ) -> Result<T, Refusal> {
     let run = ports.pr.green.run;
@@ -72,6 +76,16 @@ fn locked<T>(
 
     // 2. The checkout's git dir.
     let git_dir = ports.dirs.git_dir().map_err(|e| before.tool(e))?;
+
+    // Item 156: the checkout's first reads, before any write, when no run holds the lock. A
+    // run that took the lock while they ran may have changed the checkout under them: then
+    // their refusal is dropped and the lock below names that run.
+    if ports.lock.free(&git_dir)
+        && let Err(refusal) = first(&plan, &git_dir)
+        && ports.lock.free(&git_dir)
+    {
+        return Err(refusal);
+    }
 
     // 3. The run lock.
     let id = plan.item().id().to_owned();

@@ -683,6 +683,11 @@ pub trait RunLock {
         since: Timestamp,
     ) -> Result<Option<RunHolder>, ToolError>;
     fn release(&self);
+    /// `true` only when this port knows, without writing anything, that no run holds the lock in
+    /// `git_dir`. A port that cannot tell keeps the default, `false`.
+    fn free(&self, _git_dir: &Path) -> bool {
+        false
+    }
 }
 impl SessionEnd {
     /// Trimmed; empty after that leaves `session_id()` `None`. `new` leaves it `None`.

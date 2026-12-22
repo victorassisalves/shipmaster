@@ -41,9 +41,24 @@ pub fn run_resumable(
         timeout,
         poll,
     };
-    locked(project, item, ports.journal, |plan, git_dir| {
+    let first = |plan: &Plan, git_dir: &Path| first_reads(plan, git_dir, base, ports);
+    locked(project, item, ports.journal, first, |plan, git_dir| {
         resumable(plan, git_dir, &settings, ports, None, progress)
     })
+}
+
+/// Item 156: the reads of steps 5 and 6 run once before the run lock. A live session is named
+/// first; a probe that fails is passed over, since it runs again under the lock.
+fn first_reads(
+    plan: &Plan,
+    git_dir: &Path,
+    base: &str,
+    ports: &ResumePorts<'_>,
+) -> Result<Checked, Refusal> {
+    if let Ok(Some(live)) = ports.probe.running(git_dir) {
+        return Err(live_refusal(&live));
+    }
+    checkout_in(plan, base, ports.journal.pr.green.run.vcs, true)
 }
 
 /// Steps 4 to 7 and the resume path, with the run lock held. `fix`: `run_with_fixes`'s ports,

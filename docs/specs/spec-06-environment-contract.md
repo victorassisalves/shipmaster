@@ -56,7 +56,7 @@ Rule:
 
 Today: a post-checkout hook that fails after `git switch -c` leaves the branch checked out, yet shipmaster gives the before-the-branch Next line (`crates/shipmaster-core/src/lib.rs:1582-1586`, as item 006 step 11 says; pr11-c269bad37561-F1).
 
-Enforced by: item 059 (E5), for both `git switch -c` and `git worktree add -b` (whose refusal today only says to delete the folder), with the amendment to item 006 step 11 and item 017.
+Enforced by: item 059 (E5), for both `git switch -c` and `git worktree add -b` (whose refusal today only says to delete the folder), with the amendment to item 006 step 11 and item 017. Item 156 (E42) moves the checkout's checks of the main lane before the run lock and the journal, when no run holds the lock.
 
 ### 3. The declared write set
 
