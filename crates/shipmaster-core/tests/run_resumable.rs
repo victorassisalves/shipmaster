@@ -1300,8 +1300,9 @@ fn resumed_pr_reuses_lookup_handles_merged_and_mechanical_without_sessions() {
                         me!(),
                         " waits for the merge only on an open PR whose CI and review it read"
                     ),
+                    // Item 157 (E41): a closed PR never sends the person to shipcraft pr.
                     &format!(
-                        "check gh pr view {B} (shipcraft pr may have pushed the branch and opened its PR), fix what failed, then run shipcraft pr on {B} again and merge the PR yourself"
+                        "decide whether the item goes on: to go on, reopen PR #13 (gh pr reopen 13) and run shipmaster run again; else start the item over as AGENTS.md says; never run shipcraft pr on {B} now: it would open a second PR"
                     )
                 )
             );
@@ -1454,4 +1455,91 @@ fn refused_decisions_start_nothing_and_clean_mechanical_resume_runs_session() {
             no_phase(&f, &j);
         }
     }
+}
+
+#[test]
+fn a_rerun_that_meets_a_merged_or_closed_pr_never_advises_shipcraft_pr() {
+    const X: &str = "cccccccccccccccccccccccccccccccccccccccc";
+    for (state, head, merge, label, next) in [
+        (
+            PrState::Merged,
+            X,
+            Some(M),
+            "merged",
+            format!(
+                "PR #13 was merged at {X}: if you want the work of HEAD {H} that it did not take, keep it with git branch kept/002-bbbbbbbbbbbb {H} for a new item; then remove the item's worktree and end the item with shipmaster close <queue file> <project> 002 --pr=13; never run shipcraft pr on {B} now: it would open a second PR"
+            ),
+        ),
+        (
+            PrState::Closed,
+            H,
+            None,
+            "closed",
+            format!(
+                "decide whether the item goes on: to go on, reopen PR #13 (gh pr reopen 13) and run shipmaster run again; else start the item over as AGENTS.md says; never run shipcraft pr on {B} now: it would open a second PR"
+            ),
+        ),
+    ] {
+        let mut f = resumed_pr(false);
+        f.lookup = queue(vec![Ok(Some(pr(state, head, merge)))]);
+        let j = JournalFake::new(&f);
+        let (r, p) = resume(&j, Ok(None));
+        let e = r.unwrap_err();
+        assert_eq!(
+            e,
+            Refusal::new(
+                me!(),
+                &format!("PR #13 for {B} is {label}, not open"),
+                concat!(
+                    me!(),
+                    " waits for the merge only on an open PR whose CI and review it read"
+                ),
+                &next,
+            ),
+            "{label}",
+        );
+        assert!(
+            !e.next()
+                .replace(&format!("never run shipcraft pr on {B} now"), "")
+                .contains("shipcraft pr")
+        );
+        assert_eq!(f.count("pr"), 0);
+        assert_eq!(f.count("statuses"), 0);
+        assert_eq!(f.count("pull_request"), 1);
+        assert_eq!(
+            p,
+            vec![
+                concat!(me!(), ": item 002: A title").to_owned(),
+                format!("{me}: resuming item 002 at pr on {B}", me = me!()),
+            ]
+        );
+        j.released();
+    }
+}
+
+#[test]
+fn a_rerun_that_meets_a_moved_pr_head_never_advises_shipcraft_pr() {
+    const X: &str = "cccccccccccccccccccccccccccccccccccccccc";
+    let mut f = resumed_pr(false);
+    f.lookup = queue(vec![Ok(Some(pr(PrState::Open, X, None)))]);
+    let j = JournalFake::new(&f);
+    let (r, _) = resume(&j, Ok(None));
+    assert_eq!(
+        r.unwrap_err(),
+        Refusal::new(
+            me!(),
+            &format!("PR #13 head {X} is not HEAD {H} of {B}"),
+            concat!(
+                me!(),
+                " reads CI and review only for the commit whose lock closed"
+            ),
+            &format!(
+                "look at PR #13 first: its head {X} is not HEAD {H} of {B}; if {X} holds work that {H} does not, put the two together by hand; once PR #13 is merged, remove the item's worktree and end the item with shipmaster close <queue file> <project> 002 --pr=13; never run shipcraft pr on {B} now: it can overwrite {X} or open a second PR"
+            ),
+        ),
+    );
+    assert_eq!(f.count("pr"), 0);
+    assert_eq!(f.count("statuses"), 0);
+    assert_eq!(f.count("pull_request"), 1);
+    j.released();
 }
