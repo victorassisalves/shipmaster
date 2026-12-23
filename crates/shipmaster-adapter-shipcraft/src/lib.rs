@@ -23,6 +23,10 @@ use std::time::Duration;
 
 mod check_output;
 
+/// Item 159: how long a long-class call whose child ended by SIGINT, SIGTERM or SIGHUP waits
+/// for the run's cancel before it reads that end as the child's own failure.
+pub const SIGNAL_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
 const CONFIG: &str = ".shipcraft.toml";
 const STATUS: &str = "shipcraft status";
 

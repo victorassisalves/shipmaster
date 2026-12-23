@@ -400,3 +400,72 @@ fn a_group_sigint_during_shipcraft_red_ends_the_red_attempt_interrupted() {
     println!("item 096 group SIGINT, last RED end rows: {results:?}");
     assert!(results.iter().all(|r| r == "interrupted"), "{results:?}");
 }
+
+// Order the two deliveries to reproduce the child's end winning the group-signal race.
+fn child_signal_first(signal: &str, code: i32, deliver_to_run: bool) {
+    let c = Case::new(&format!("159-{signal}-{deliver_to_run}"));
+    prepare(&c, "lock");
+    let mut guard = Guard::start(&c);
+    let pid = guard.ready("shipcraft");
+    let started = Instant::now();
+    assert!(kill(&c, &["-s", signal, &pid.to_string()]));
+    if deliver_to_run {
+        thread::sleep(Duration::from_millis(200));
+        // Do not reap or require liveness here: the old implementation may already exit.
+        let _ = kill(&c, &["-s", signal, &guard.child.id().to_string()]);
+    }
+    let bound = shipmaster_adapter_shipcraft::SIGNAL_GRACE + Duration::from_secs(5);
+    let (status, stdout, stderr, _) = guard.finish(started + bound, true);
+    let rows: Vec<serde_json::Value> = fs::read_to_string(c.project.join(".git/orq/journal.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|s| serde_json::from_str(s).unwrap())
+        .collect();
+    let last = rows
+        .iter()
+        .rev()
+        .find(|row| row["kind"] == "end" && row["phase"] == "red")
+        .expect("RED end row");
+    assert_eq!(
+        last["result"],
+        if deliver_to_run {
+            "interrupted"
+        } else {
+            "refused"
+        }
+    );
+    assert_eq!(status.code(), Some(code));
+    assert_eq!(stdout, stdout_lines(4));
+    if deliver_to_run {
+        assert_eq!(stderr, refusal(&format!("SIG{signal}"), None, true));
+    } else {
+        assert_eq!(
+            stderr,
+            format!(
+                "{me} refused: shipcraft red failed\nWhy: ended by a signal; stderr:\nNext: set aside the session's files (git stash push --include-untracked), then git switch main && git branch -D {BRANCH} to start over (this drops any commit on {BRANCH}), or finish the item by hand on {BRANCH}\n",
+                me = me!()
+            )
+        );
+        assert!(started.elapsed() < bound);
+    }
+}
+
+#[test]
+fn a_group_sigint_that_ends_shipcraft_red_before_the_run_reads_it_ends_the_red_attempt_interrupted()
+{
+    child_signal_first("INT", 130, true);
+}
+#[test]
+fn a_group_sigterm_that_ends_shipcraft_red_before_the_run_reads_it_ends_the_red_attempt_interrupted()
+ {
+    child_signal_first("TERM", 143, true);
+}
+#[test]
+fn a_group_sighup_that_ends_shipcraft_red_before_the_run_reads_it_ends_the_red_attempt_interrupted()
+{
+    child_signal_first("HUP", 129, true);
+}
+#[test]
+fn shipcraft_red_ended_by_a_sigint_the_run_never_gets_is_still_refused() {
+    child_signal_first("INT", 1, false);
+}
