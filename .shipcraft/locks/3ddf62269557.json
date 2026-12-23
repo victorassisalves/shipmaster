@@ -1,6 +1,6 @@
 {
   "format": 6,
-  "state": "open",
+  "state": "closed",
   "files": {
     ".shipcraft.toml": "sha256:7cf93df9f35567bfb31fa62b4cc2b975cc6c19bd89950596ff6a8c6e1dfbc01b",
     "crates/shipmaster-adapter-agent/tests/agent_cancelled.rs": "sha256:29e2e4940a515ac12108b5fe56746755a8207a22ac1678694884f678f5d52a39",
@@ -598,5 +598,5 @@
   "kind": "fix",
   "reported_at": null,
   "fixes_release": "shipcraft-orchestrator-v0.43.0",
-  "seal": "1d0b46ecda0a691583072386a9bfc15e8595386d19785a10329eb7365cdea8d6"
+  "seal": "d9e42450f1fae6a7568fb0e1a35aa31c6e023967e518b24258d6a6549caa10f4"
 }
