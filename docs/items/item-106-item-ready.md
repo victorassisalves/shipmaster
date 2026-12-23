@@ -2,7 +2,7 @@
 
 Lane: behavior
 Area: app, card, cli, json, queue, refusal
-Branch: item/106-item-ready-2
+Branch: item/106-item-ready
 
 This is a new behavior, with no line that names a release it fixes. The RED runs `shipcraft red` without `--fix`.
 
