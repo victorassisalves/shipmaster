@@ -91,7 +91,7 @@ Enforced by: item 067 adds the list to spec-04 with the snapshot of criterion 10
 Rule:
 - After SIGINT, SIGTERM or SIGHUP, `shipmaster run` starts no new step and prints no new progress line. Every port call that writes (git, shipcraft, gh, an agent start) returns at once as cancelled instead of running, and the run returns (item 096). A call already running finishes or is stopped, as item 008 says; a git, gh or shipcraft call that may run hooks or tests finishes, and any other is stopped (item 078).
 - No commit, push or session starts after the signal, whatever stderr and stdout are (a full pipe included).
-- `shipmaster run` exits with 128 + n within 15 s of the signal when sessions run, and within 3 s when no session runs. These are the bounds of today's constants (two sessions stopped one after the other, plus three 1 s writes), not a new watchdog.
+- `shipmaster run` exits with 128 + n within 15 s of the signal when sessions run, and within 3 s when no session runs, or right after the SIGKILL at 3 s of a short git, gh or shipcraft call that ignored SIGTERM (item 160). These are the bounds of today's constants (two sessions stopped one after the other, plus three 1 s writes, and the runner's 3 s SIGTERM grace), not a new watchdog.
 - `shipmaster queue` keeps its own signal rule (spec-05).
 
 Today: with stderr a full pipe, SIGTERM during `shipcraft red` lets the main thread commit the RED and print `red committed` and `green started` while the watcher (`crates/shipmaster-cli/src/main.rs:184`) waits 1 s on its write (3 of 3 runs; pr13-b858b2475231-F1).
