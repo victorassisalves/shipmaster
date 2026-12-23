@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.52.0](https://github.com/victorassisalves/shipmaster/compare/shipmaster-v0.51.0...shipmaster-v0.52.0) (2026-12-23)
+
+
+### Features
+
+* item 102, Read the ready card from the item file ([#221](https://github.com/victorassisalves/shipmaster/issues/221)) ([4ae0f2c](https://github.com/victorassisalves/shipmaster/commit/4ae0f2c2ca45955b4bb077d58496bf068aa02a8f))
+* item 103, A person sees what an item still needs before its RED ([#224](https://github.com/victorassisalves/shipmaster/issues/224)) ([7d98561](https://github.com/victorassisalves/shipmaster/commit/7d98561172477b9a9955e61f0b8c4a6eac1720b1))
+* item 104, A person sees whether the card on main is ready ([#226](https://github.com/victorassisalves/shipmaster/issues/226)) ([aa120c2](https://github.com/victorassisalves/shipmaster/commit/aa120c2aa95362f4b6e1ef0a9c5f392cd1274b90))
+* item 105, A person starts a new card in the house form ([#229](https://github.com/victorassisalves/shipmaster/issues/229)) ([ae76b50](https://github.com/victorassisalves/shipmaster/commit/ae76b50f9ae3811f8bea80f2cb72b5fb1c8f468d))
+* item 106, A person moves a ready card into the queue ([#243](https://github.com/victorassisalves/shipmaster/issues/243)) ([f210f4f](https://github.com/victorassisalves/shipmaster/commit/f210f4f47ccd937d762e31a591725d556953bed2))
+* item 152, The queue file keeps every other byte when one entry moves ([#231](https://github.com/victorassisalves/shipmaster/issues/231)) ([e0a84f5](https://github.com/victorassisalves/shipmaster/commit/e0a84f5e8df895b43681c2b772580152364c0e0b))
+* item 153, A person reads the installation queue without a path ([#237](https://github.com/victorassisalves/shipmaster/issues/237)) ([e1f4789](https://github.com/victorassisalves/shipmaster/commit/e1f4789369e74fbd6bd734cae4b5a50f83e637c4))
+* item 154, The parts that item ready calls land before its command ([#239](https://github.com/victorassisalves/shipmaster/issues/239)) ([fe04cfe](https://github.com/victorassisalves/shipmaster/commit/fe04cfeffe154c019dfc977880bbb5e6bc894f31))
+* item 155, A non-UTF-8 word that item does not take is usage ([#250](https://github.com/victorassisalves/shipmaster/issues/250)) ([fd33157](https://github.com/victorassisalves/shipmaster/commit/fd33157259dbdb7db90d12eb0e929b62145a201f))
+* item 156, A refused run leaves no run lock and no journal ([#246](https://github.com/victorassisalves/shipmaster/issues/246)) ([ae477e6](https://github.com/victorassisalves/shipmaster/commit/ae477e6afa95f66d6e7cebc172fdc212522d3b73))
+* item 157, A merged, closed or moved PR never advises shipcraft pr ([#247](https://github.com/victorassisalves/shipmaster/issues/247)) ([eefbcc9](https://github.com/victorassisalves/shipmaster/commit/eefbcc9323605262674bf74d035ec5dc434a7d22))
+* item 158, A removed worktree does not end an item whose PR is open ([#249](https://github.com/victorassisalves/shipmaster/issues/249)) ([5ba1730](https://github.com/victorassisalves/shipmaster/commit/5ba17304a31ee6c8fac812a697f72f28a782ab61))
+* item 159, A group signal that kills shipcraft red is an interrupt ([#251](https://github.com/victorassisalves/shipmaster/issues/251)) ([32585b2](https://github.com/victorassisalves/shipmaster/commit/32585b2edd14c628edbec2a95b2100d2cb98d7a6))
+* item 160, A stopped run stops its gh call before it exits ([#252](https://github.com/victorassisalves/shipmaster/issues/252)) ([49a67c8](https://github.com/victorassisalves/shipmaster/commit/49a67c86bbc5d991f41357c31012506ecbc2d35d))
+
 ## [0.51.0](https://github.com/victorassisalves/shipmaster/compare/shipmaster-v0.50.0...shipmaster-v0.51.0) (2026-12-17)
 
 
