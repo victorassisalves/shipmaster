@@ -187,6 +187,12 @@ fn run_end(end: RunEnd, first: &AtomicI32) -> ExitCode {
                 }
                 std::thread::sleep(SIGNAL_POLL);
             };
+            // Item 160: the short git, gh and shipcraft calls given the run's cancel are
+            // being stopped by the runner; the exit waits for that stop, bounded. A wait
+            // that passes the bound is not reported.
+            let _ = shipmaster_platform::runner::cancelled_calls_ended_within(
+                shipmaster_platform::runner::STOP_BOUND,
+            );
             let text = catch_unwind(AssertUnwindSafe(|| {
                 outcome
                     .refusal(signal_name(signal))

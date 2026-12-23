@@ -14,7 +14,7 @@ use std::{
     process::{Child, ChildStderr, ChildStdout, Command, ExitStatus, Output, Stdio},
     sync::{
         Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -43,6 +43,48 @@ const TERM_GRACE: Duration = Duration::from_secs(3);
 const PIPE_GRACE: Duration = Duration::from_secs(2);
 /// How often the stop reads the process table while a descendant is left.
 const TABLE_POLL: Duration = Duration::from_millis(100);
+
+/// Item 160: how long the exit waits for the calls given a cancel to be stopped: the
+/// SIGTERM grace (3 s), the pipe grace (2 s), and 1 s for the process table and the signals.
+pub const STOP_BOUND: Duration = Duration::from_secs(6);
+
+/// Item 160: the calls of this process given a cancel that have not returned yet, counted
+/// from before their first cancel check to their return.
+static CANCELLABLE_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+/// Counts one call given a cancel while it lives.
+struct Counted;
+
+impl Counted {
+    fn start(cancel: Option<&AtomicBool>) -> Option<Counted> {
+        cancel.map(|_| {
+            CANCELLABLE_CALLS.fetch_add(1, Ordering::SeqCst);
+            Counted
+        })
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        CANCELLABLE_CALLS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Item 160: true once no call given a cancel is running in this process, read every
+/// 10 ms, at most `bound`. Once the cancel is set, a call that starts later reads it after
+/// it is counted and starts nothing, so a 0 read then stays 0 for that cancel's calls.
+pub fn cancelled_calls_ended_within(bound: Duration) -> bool {
+    let until = Instant::now() + bound;
+    loop {
+        if CANCELLABLE_CALLS.load(Ordering::SeqCst) == 0 {
+            return true;
+        }
+        if Instant::now() >= until {
+            return false;
+        }
+        thread::sleep(POLL);
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits<'a> {
@@ -150,6 +192,7 @@ fn cancelled(cancel: Option<&AtomicBool>) -> bool {
 /// piped, until it ends, its deadline passes or its cancel is set. A spawn error is `Err`
 /// with its kind kept.
 pub fn run(command: &mut Command, input: Option<&[u8]>, limits: Limits<'_>) -> io::Result<Ended> {
+    let _counted = Counted::start(limits.cancel);
     if cancelled(limits.cancel) {
         return Ok(Ended::Cancelled);
     }
