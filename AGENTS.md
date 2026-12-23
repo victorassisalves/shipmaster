@@ -30,6 +30,7 @@
 - Before a RED, GREEN or fix session ends, run `cargo fmt` and `cargo clippy --workspace --all-targets --locked -- -D warnings`, and fix what they report in the files you add or change. GitHub's `lint` job runs both on every PR, and `shipcraft ci` does not.
 - A RED runs them before `shipcraft red`, so the locked tests are already formatted. A stub's unused argument takes a leading `_`.
 - The GREEN makes one commit: the hook closes the lock on it, and `shipmaster run` refuses a branch with commits after the lock closed.
+- When a gate, a prototype check or a review needs the whole suite on this machine outside Shipcraft's own steps, run `cargo nextest run --workspace --locked --no-fail-fast --build-jobs 4 -j 4`, never `cargo test --workspace`: `cargo test` runs the test binaries one at a time, and its `-j` limits only the build. This adds no full run: a RED or GREEN still runs only the tests its change affects.
 
 ## This repository: items go through Shipmaster (required)
 - This section is for the session the user talks to. It does not apply to a session that is told it is the RED, the GREEN or a fix, or that has `SHIPMASTER_SESSION` set: that one does its phase as the block above says, and never runs `shipmaster run`, `queue`, `answer` or `close`.
