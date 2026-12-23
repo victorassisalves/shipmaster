@@ -40,8 +40,9 @@ fn every_kind_has_its_frozen_name() {
         code::ITEM_NOT_READY,
         code::QUEUE_FILE_CHANGED,
         code::QUEUE_WRITE_FAILED,
+        code::INSTALLATION_QUEUE_MISSING,
     ];
-    assert_eq!(RefusalCode::ALL.len(), 34);
+    assert_eq!(RefusalCode::ALL.len(), 35);
     assert_eq!(
         RefusalCode::ALL
             .iter()

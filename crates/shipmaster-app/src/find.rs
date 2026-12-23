@@ -19,6 +19,11 @@ pub struct HomeVars {
     pub xdg_data_home: Option<OsString>,
 }
 
+/// Item 161: resolve a bare `run --queue` without reading the process environment.
+pub fn run_queue(_rule: DataRule, _vars: &HomeVars) -> Result<PathBuf, Refusal> {
+    Err(Refusal::new("shipmaster", "not built yet", "", ""))
+}
+
 /// Item 153: Shipmaster's data folder (ADR-018 decision 2): `SHIPMASTER_HOME` as given when
 /// it is set, refused when it is not an absolute path; else none on Windows (refused), none
 /// with no usable home, and the platform's folder under the home folder.

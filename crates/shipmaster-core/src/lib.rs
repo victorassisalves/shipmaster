@@ -367,6 +367,7 @@ pub mod refusal_code {
     pub const ITEM_NOT_READY: &str = "item_not_ready";
     pub const QUEUE_FILE_CHANGED: &str = "queue_file_changed";
     pub const QUEUE_WRITE_FAILED: &str = "queue_write_failed";
+    pub const INSTALLATION_QUEUE_MISSING: &str = "installation_queue_missing";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
