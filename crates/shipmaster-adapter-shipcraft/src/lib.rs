@@ -72,6 +72,9 @@ impl ShipcraftCli {
             }
         };
         match runner::run(command, None, limits) {
+            Ok(Ended::Exited(output)) if long && self.cancel_follows(&output) => {
+                Err(self.cancelled(what))
+            }
             Ok(Ended::Exited(output)) => Ok(output),
             Ok(Ended::DeadlinePassed { stdout, stderr }) => Err(ToolError::TimedOut {
                 what: what.into(),
@@ -85,6 +88,29 @@ impl ShipcraftCli {
                 what,
                 format!("cannot run {}: {e}", self.program.display()),
             )),
+        }
+    }
+
+    /// Item 159: a child ended by SIGHUP, SIGINT or SIGTERM may have got a group signal the
+    /// run has not read yet: with a cancel, waits up to [`SIGNAL_GRACE`] for it, reading it
+    /// every 10 ms from at once. Any other end, or no cancel, is read at once.
+    fn cancel_follows(&self, output: &Output) -> bool {
+        const WATCHED: [i32; 3] = [1, 2, 15];
+        let Some(cancel) = &self.stop else {
+            return false;
+        };
+        if !shipmaster_platform::exit_signal(&output.status).is_some_and(|s| WATCHED.contains(&s)) {
+            return false;
+        }
+        let start = std::time::Instant::now();
+        loop {
+            if cancel.is_cancelled() {
+                return true;
+            }
+            if start.elapsed() >= SIGNAL_GRACE {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
         }
     }
 
