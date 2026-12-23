@@ -4,3 +4,10 @@ repro = "docs/escapes/repro/poc058-E40.md"
 class = "resume/state edge (new)"
 found_on = "cfdcb8a5c8ab8f4fa9ea4c728aa4d16fba97e948"
 date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-cli/tests/worktree_removed_open_pr.rs"
+test = "a_stopped_change_whose_worktree_was_removed_is_not_done_and_is_pending"
+date = "2026-12-23"
+sha = "49a67c86bbc5d991f41357c31012506ecbc2d35d"
