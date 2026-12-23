@@ -345,6 +345,11 @@ fn without_file(body: &str, f: &Fixture) -> String {
     body.replace(&format!("shipmaster status {file}"), "shipmaster status")
         .replace(&format!("shipmaster start {file}"), "shipmaster start")
         .replace(&format!("shipmaster pending {file}"), "shipmaster pending")
+        // Typed answer refusals also name the file bare in their prose.
+        .replace(
+            &format!("shipmaster pending {}", f.file.display()),
+            "shipmaster pending",
+        )
         .replace(&format!("shipmaster answer {file}"), "shipmaster answer")
 }
 fn normalize_time(value: &mut Value) {
