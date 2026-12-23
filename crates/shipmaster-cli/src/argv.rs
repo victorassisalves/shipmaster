@@ -41,7 +41,10 @@ pub(crate) fn decode(args: impl IntoIterator<Item = OsString>) -> Result<Vec<Str
         Some("start") if flag => crate::start_usage(),
         Some("wait") if flag => crate::wait_usage(),
         Some("item") if flag => crate::item::usage_of(item_sub(&args[1..]), json),
-        Some("item") => refuse(&format!("item {}", item_sub(&args[1..])), json, arg),
+        Some("item") => match item_slot(&args[1..bad]) {
+            Some(sub) => refuse(&format!("item {sub}"), json, arg),
+            None => crate::item::usage_of(item_sub(&args[1..]), json),
+        },
         Some(
             command @ ("run" | "report" | "status" | "queue" | "pending" | "answer" | "close"
             | "start" | "wait"),
@@ -54,6 +57,24 @@ pub(crate) fn decode(args: impl IntoIterator<Item = OsString>) -> Result<Vec<Str
 fn item_sub(args: &[OsString]) -> &'static str {
     let bytes: Vec<&[u8]> = args.iter().map(|arg| arg.as_encoded_bytes()).collect();
     crate::item::sub(&bytes)
+}
+
+/// Item 155: the subcommand whose slot a non-UTF-8 word stands in, given the words
+/// before it; `None` when the word is the subcommand word, follows a subcommand that does
+/// not exist, or comes past the last slot (usage).
+fn item_slot(before: &[OsString]) -> Option<&'static str> {
+    let words: Vec<&[u8]> = before
+        .iter()
+        .map(|arg| arg.as_encoded_bytes())
+        .filter(|arg| arg.first() != Some(&b'-'))
+        .collect();
+    let (sub, slots) = match *words.first()? {
+        b"check" => ("check", 2),
+        b"new" => ("new", 3),
+        b"ready" => ("ready", 2),
+        _ => return None,
+    };
+    (words.len() <= slots).then_some(sub)
 }
 
 /// `run`'s flags whose value is a path: `--queue=` and `--notify=`.
