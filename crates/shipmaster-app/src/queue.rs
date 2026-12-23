@@ -39,18 +39,33 @@ impl QueueHandle {
 /// `orq queue <file>`'s checks before its lock, in today's order: the `ORQ_SESSION` refusal,
 /// the queue file's refusal, then its `--notify` refusal.
 pub fn prepare(file: &Path, env: &Environment) -> Result<PreparedQueue, Refusal> {
+    prepare_at(file, false, env)
+}
+
+/// Item 161: `prepare`; `installation`: the installation queue, whose lines name no file and
+/// which never goes in the list.
+pub fn prepare_at(
+    file: &Path,
+    installation: bool,
+    env: &Environment,
+) -> Result<PreparedQueue, Refusal> {
     if let Some(refusal) = session_refusal(SessionCommand::Queue, env) {
         return Err(refusal);
     }
-    checks(file)
+    checks(file, installation)
 }
 
 /// The queue file's refusal, then its `--notify` refusal.
-fn checks(file: &Path) -> Result<PreparedQueue, Refusal> {
+fn checks(file: &Path, installation: bool) -> Result<PreparedQueue, Refusal> {
     let source = QueueFile::new();
     let spec = source
         .read(file)
         .map_err(|refused| refused.refusal().clone())?;
+    let spec = if installation {
+        spec.at_installation()
+    } else {
+        spec
+    };
     // Item 070: the queue's own notifier, from the file's one `--notify`, before the lock.
     let notifier = spec
         .flags()
@@ -144,6 +159,10 @@ impl PreparedQueue {
     /// Record the checked queue in the home list before taking its lock (item 142); the
     /// stderr line when it cannot be added. It never stops the queue.
     pub fn record(&self, home: Option<&Path>) -> Option<String> {
+        // Item 161: the installation queue never goes in the list.
+        if self.spec.installation() {
+            return None;
+        }
         crate::find::record(&self.spec, home)
     }
 }
@@ -172,14 +191,25 @@ const LOOK_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
 /// unless a queue already holds that lock, `<program> queue <file>` in the background; it
 /// returns once that queue holds the lock or ended. `program`: absolute.
 pub fn start(file: &Path, program: &Path, env: &Environment) -> Result<Started, Refusal> {
+    start_at(file, false, program, env)
+}
+
+/// Item 161: `start`; `installation`: the installation queue, started as `<program> queue`
+/// with no file, whose texts name no file.
+pub fn start_at(
+    file: &Path,
+    installation: bool,
+    program: &Path,
+    env: &Environment,
+) -> Result<Started, Refusal> {
     if let Some(refusal) = session_refusal(SessionCommand::Start, env) {
         return Err(refusal);
     }
-    let prepared = checks(file)?;
+    let prepared = checks(file, installation)?;
     let file = prepared.spec.file().to_path_buf();
     let folder = prepared.spec.folder();
     let log = folder.join("queue.log");
-    let refused = |why: &str| start_refusal(&file, &log, why);
+    let refused = |why: &str| start_refusal(&file, &log, why, installation);
     let detail = |e: shipmaster_core::ToolError| match e {
         shipmaster_core::ToolError::Failed { detail, .. } => detail,
         other => format!("{other:?}"),
@@ -199,7 +229,7 @@ pub fn start(file: &Path, program: &Path, env: &Environment) -> Result<Started, 
     let before = lock.holder();
     let children = ChildProcesses::new(program);
     let pid = children
-        .spawn_queue(&file, &log)
+        .spawn_queue_of((!installation).then_some(file.as_path()), &log)
         .map_err(|e| refused(&detail(e)))?;
     let deadline = std::time::Instant::now() + WAIT_FOR_LOCK;
     let mut first = true;
@@ -249,48 +279,73 @@ fn quoted(path: &Path) -> String {
     shipmaster_core::pending_shell_quote(&shown(path))
 }
 
-fn start_refusal(file: &Path, log: &Path, why: &str) -> Refusal {
+/// `shipmaster <command> <file>`, with no file for the installation queue (item 161).
+fn with_file(command: &str, file: &Path, installation: bool) -> String {
+    if installation {
+        format!("shipmaster {command}")
+    } else {
+        format!("shipmaster {command} {}", quoted(file))
+    }
+}
+
+/// A path under the queue's folder in an instruction: quoted for the installation queue.
+fn under(path: String, installation: bool) -> String {
+    if installation {
+        shipmaster_core::pending_shell_quote(&path)
+    } else {
+        path
+    }
+}
+
+fn start_refusal(file: &Path, log: &Path, why: &str, installation: bool) -> Refusal {
     let why: String = why.chars().filter(|c| !c.is_control()).collect();
     Refusal::new(
         "shipmaster",
         &format!("shipmaster queue {} did not start", shown(file)),
         &why,
         &format!(
-            "read {}, fix the cause, then run shipmaster start {} again",
-            shown(log),
-            quoted(file)
+            "read {}, fix the cause, then run {} again",
+            under(shown(log), installation),
+            with_file("start", file, installation)
         ),
     )
 }
 
 /// The two lines of `started`, with no newline at the end (item 143).
 pub fn started_text(started: &Started) -> String {
+    started_text_at(started, false)
+}
+
+/// Item 161: `started_text`; `installation`: the installation queue, whose commands name no
+/// file and whose log paths are quoted.
+pub fn started_text_at(started: &Started, installation: bool) -> String {
     match started {
         Started::Started { file, pid, log } => format!(
-            "shipmaster start: started shipmaster queue {}, pid {pid}, log {}\nNext: shipmaster status {} shows each item and why it waits",
+            "shipmaster start: started shipmaster queue {}, pid {pid}, log {}\nNext: {} shows each item and why it waits",
             shown(file),
             shown(log),
-            quoted(file)
+            with_file("status", file, installation)
         ),
         Started::AlreadyRuns { file, pid, since } => {
             let path = shown(file);
-            let command = quoted(file);
+            let start = with_file("start", file, installation);
+            let status = with_file("status", file, installation);
+            let queue_log = under(format!("{path}.orq/queue.log"), installation);
+            let item_log = under(format!("{path}.orq/logs/<project>-<id>.log"), installation);
             let (head, tail) = match (pid, since) {
                 (Some(pid), Some(since)) => (
                     format!(" (pid {pid}, since {since})"),
                     format!(
-                        "run shipmaster start {command} again once that queue has ended; if pid {pid} is still that shipmaster queue (ps -p {pid}), kill -INT {pid} stops it (its children keep running)"
+                        "run {start} again once that queue has ended; if pid {pid} is still that shipmaster queue (ps -p {pid}), kill -INT {pid} stops it (its children keep running)"
                     ),
                 ),
                 _ => (
                     String::new(),
-                    format!(
-                        "wait for that queue to end, then run shipmaster start {command} again"
-                    ),
+                    format!("wait for that queue to end, then run {start} again"),
                 ),
             };
             format!(
-                "shipmaster start: a shipmaster queue already runs on {path}{head}\nNext: shipmaster status {command} shows each item and why it waits; if one says can start for over 2 minutes, read {path}.orq/queue.log and {path}.orq/logs/<project>-<id>.log, if they exist, for why it did not start, and fix that; a queue starts an item only once, so {tail}"
+                "shipmaster start: a shipmaster queue already runs on {path}{head}\nNext: {status} shows each item and why it waits; if one says can start for over 2 minutes, read {queue_log} and {item_log}, if they exist, for why it did not start, and fix that; a queue starts an item only once, so {tail}"
             )
         }
     }

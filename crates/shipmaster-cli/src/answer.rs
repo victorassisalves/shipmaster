@@ -4,7 +4,7 @@
 //! `--note`, the note is read from standard input; without it, standard input is never read.
 
 use shipmaster_app::PendingChoice;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 const ANSWER_USAGE: &str =
@@ -22,8 +22,11 @@ pub(crate) fn answer(args: &[String]) -> ExitCode {
         .iter()
         .filter(|arg| *arg != "--json" && *arg != "--note")
         .collect();
-    let [file, id, choice] = positional[..] else {
-        return usage(json);
+    // Item 161 (choice 3): two words answer the installation queue.
+    let (typed, id, choice) = match positional[..] {
+        [file, id, choice] => (Some(file), id, choice),
+        [id, choice] => (None, id, choice),
+        _ => return usage(json),
     };
     if positional.iter().any(|arg| arg.starts_with('-')) {
         return usage(json);
@@ -31,16 +34,31 @@ pub(crate) fn answer(args: &[String]) -> ExitCode {
     let Some(choice) = PendingChoice::parse(choice) else {
         return usage(json);
     };
+    let (file, installation) = match typed {
+        Some(file) => (PathBuf::from(file), false),
+        None => match crate::installed("answer", json) {
+            Ok(Some(file)) => (file, true),
+            Ok(None) => return usage(json),
+            Err(code) => return code,
+        },
+    };
     let program = std::env::current_exe()
         .and_then(std::fs::canonicalize)
         .unwrap_or_else(|_| PathBuf::from("shipmaster"));
     let env = shipmaster_app::rules::Environment::read();
-    let file = Path::new(file);
     let answered = if notes == 1 {
         let mut stdin = std::io::stdin().lock();
-        shipmaster_app::read::answer_with_note(file, id, choice, &mut stdin, &program, &env)
+        shipmaster_app::read::answer_with_note_at(
+            &file,
+            installation,
+            id,
+            choice,
+            &mut stdin,
+            &program,
+            &env,
+        )
     } else {
-        shipmaster_app::read::answer(file, id, choice, &program, &env)
+        shipmaster_app::read::answer_at(&file, installation, id, choice, &program, &env)
     };
     let answered = match answered {
         Ok(answered) => answered,

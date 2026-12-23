@@ -19,9 +19,36 @@ pub struct HomeVars {
     pub xdg_data_home: Option<OsString>,
 }
 
-/// Item 161: resolve a bare `run --queue` without reading the process environment.
-pub fn run_queue(_rule: DataRule, _vars: &HomeVars) -> Result<PathBuf, Refusal> {
-    Err(Refusal::new("shipmaster", "not built yet", "", ""))
+/// Item 161: the file of a bare `run --queue`, `<data>/queue/queue.toml` when item 153's
+/// `installation_file` finds it; else its refusal, or `installation_queue_missing`. It reads
+/// no environment.
+pub fn run_queue(rule: DataRule, vars: &HomeVars) -> Result<PathBuf, Refusal> {
+    let what = "shipmaster run --queue finds no installation queue";
+    let next = "give the queue file's path with --queue=<file>, or run the item without --queue";
+    let Some(data) = data_folder(rule, vars)? else {
+        return Err(Refusal::new(
+            "shipmaster",
+            what,
+            "--queue with no value names the installation queue, and shipmaster has no data folder: SHIPMASTER_HOME is not set and HOME is not the path of a folder",
+            next,
+        )
+        .with_kind(RefusalCode::InstallationQueueMissing));
+    };
+    if let Some(file) = installation_file(&data)? {
+        return Ok(file);
+    }
+    let data: PathBuf = data.components().collect();
+    let shown = clean(&data.join("queue/queue.toml").display().to_string());
+    Err(Refusal::new(
+        "shipmaster",
+        what,
+        &format!(
+            "--queue with no value names the installation queue, {shown}, and it does not exist"
+        ),
+        next,
+    )
+    .with_kind(RefusalCode::InstallationQueueMissing)
+    .with_arg(refusal_arg::PATH, &shown))
 }
 
 /// Item 153: Shipmaster's data folder (ADR-018 decision 2): `SHIPMASTER_HOME` as given when

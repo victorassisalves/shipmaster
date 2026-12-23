@@ -1411,6 +1411,10 @@ pub fn session_keeps(agent: &str, name: &std::ffi::OsStr) -> bool {
     let Some(name) = name.to_str() else {
         return false;
     };
+    // Item 161 (ADR-018 decision 8): the data folder a person or a test set stays out.
+    if name == "SHIPMASTER_HOME" {
+        return false;
+    }
     let login: &[&str] = match agent {
         "codex" => &CODEX_LOGIN,
         "claude" => &CLAUDE_LOGIN,

@@ -47,16 +47,17 @@ impl ChildProcesses {
     /// Item 143: `<program> queue <file>` in its own process group, its output appended to
     /// `log` (`<file>.orq/queue.log`), in `/`; kept by its pid for `try_wait`.
     pub fn spawn_queue(&self, file: &Path, log: &Path) -> Result<u32, ToolError> {
+        self.spawn_queue_of(Some(file), log)
+    }
+
+    /// Item 161: `spawn_queue`; with no `file`, `<program> queue` for the installation queue,
+    /// which the child finds through the environment it inherits.
+    pub fn spawn_queue_of(&self, file: Option<&Path>, log: &Path) -> Result<u32, ToolError> {
         let folder = log.parent().unwrap_or(Path::new("/"));
         shipmaster_platform::links::real_root(folder).map_err(failed)?;
-        let file_arg = std::ffi::OsString::from(file);
-        self.launch(
-            folder,
-            log,
-            &[std::ffi::OsString::from("queue"), file_arg],
-            Path::new("/"),
-            "shipmaster start",
-        )
+        let mut args = vec![std::ffi::OsString::from("queue")];
+        args.extend(file.map(std::ffi::OsString::from));
+        self.launch(folder, log, &args, Path::new("/"), "shipmaster start")
     }
 
     /// The private log folder, the log opened for append, its start line, then the child.

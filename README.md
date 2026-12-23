@@ -54,13 +54,13 @@ These are the commands `shipmaster` has today. Their lines and exit codes are in
   - When the base branch's `.shipcraft.toml` leaves the suite to GitHub checks (`[execution] ci = "github"` with `suite_checks`), CI passes only when `shipcraft/ci` and every named check are green, and a CI fix round gets the failed GitHub Actions run's log (item 118). A check that failed only because GitHub gave a job no runner starts no fix session (item 136); shipmaster reruns those jobs, at most twice (item 137).
   - `--merge-wait=<minutes>` stops the merge wait after that many minutes, 0 to 10080. By default there is no limit.
   - `--notify=<program>` runs a program of yours at a cap, when the merge wait starts and at its limit.
-  - `--queue=<file>` takes the slots of a queue file. `shipmaster queue` passes it for you.
+  - `--queue=<file>` takes the slots of a queue file. `shipmaster queue` passes it for you. `--queue` with no value takes those of the installation queue.
 - `shipmaster queue <file> [--once]` runs the queue file's Now items within its limits, and adds the file's path to the list `~/.shipmaster/queues`.
 - `shipmaster start <file>` runs `shipmaster queue <file>` in the background, with its lines in `<file>.orq/queue.log`, and returns once that queue holds its lock; when a queue already runs on the file, it says which one.
 - `shipmaster status <file> [--json]` shows what runs, what waits and why. It is read-only.
 - `shipmaster pending <file> [--json]` lists what waits for a person, with the evidence to decide. It is read-only.
 - `shipmaster wait [<file>] <project> <id> [--after-merge] [--timeout=<minutes>]` waits until the item is done, ready to merge, needs a person or stopped, and says so with its exit code and two lines. It is read-only.
-- With no `<file>`, `status`, `pending`, `wait` and `watch` read the installation queue, `queue/queue.toml` in Shipmaster's data folder, when it exists: `SHIPMASTER_HOME`, else `~/Library/Application Support/Shipmaster` on macOS or `$XDG_DATA_HOME/shipmaster` (else `~/.local/share/shipmaster`) on Linux. Without it, inside a project of a listed queue file, `status`, `pending` and `wait` use that file.
+- With no `<file>`, `status`, `pending`, `wait`, `watch`, `queue`, `start`, `answer` and `close` read the installation queue, `queue/queue.toml` in Shipmaster's data folder, when it exists: `SHIPMASTER_HOME`, else `~/Library/Application Support/Shipmaster` on macOS or `$XDG_DATA_HOME/shipmaster` (else `~/.local/share/shipmaster`) on Linux. Without it, inside a project of a listed queue file, `status`, `pending` and `wait` use that file, and the other commands need `<file>`. `close` takes its first word as `<file>` unless it is a project name; type `./<name>` for a file named like one.
 - `shipmaster answer <file> <id> <choice> [--note] [--json]` answers one entry of `shipmaster pending` with `retry` or `hold`, with `test_wrong` or `test_right` for a test that a session reported as wrong, or with `change`, which needs `--note`, for a change to a PR that waits for the merge. With `--note`, every answer but `hold` takes a note from standard input for the next session of the item. With `--json` it prints a `shipmaster-answer` document.
 - `shipmaster watch <file> <project> <id> [--json] [--after=<cursor>] [--limit=<n>] [--follow]` shows the events of an item's agent sessions. It is read-only.
 - `shipmaster close <file> <project> <id>... --from-report|--pr=<number>` records old items as delivered, with their evidence. A person runs it, outside every agent session.
@@ -80,7 +80,7 @@ Under `--json`, `shipmaster status`, `shipmaster pending`, `shipmaster report`, 
 
 Build the command with `cargo build --release -p shipmaster-cli`; it is `target/release/shipmaster`. Put it on your PATH, or use its full path in the commands below.
 
-Write the queue file outside every project and outside every `<project>.orq` folder, for example `~/queues/queue.toml`:
+Write the queue file outside every project and outside every `<project>.orq` folder, for example `~/queues/queue.toml`. The installation queue, `queue/queue.toml` in Shipmaster's data folder, has the same form; the queue commands above read it when `<file>` is left out:
 
 ```toml
 [projects.app]

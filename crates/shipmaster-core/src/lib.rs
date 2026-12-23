@@ -409,6 +409,7 @@ pub enum RefusalCode {
     ItemNotReady,
     QueueFileChanged,
     QueueWriteFailed,
+    InstallationQueueMissing,
 }
 impl RefusalCode {
     /// Every code, in the order of `refusal_code`'s constants.
@@ -447,6 +448,7 @@ impl RefusalCode {
         Self::ItemNotReady,
         Self::QueueFileChanged,
         Self::QueueWriteFailed,
+        Self::InstallationQueueMissing,
     ];
     /// The code's name: the `refusal_code` constant of the same name.
     pub fn as_str(self) -> &'static str {
@@ -485,6 +487,7 @@ impl RefusalCode {
             Self::ItemNotReady => refusal_code::ITEM_NOT_READY,
             Self::QueueFileChanged => refusal_code::QUEUE_FILE_CHANGED,
             Self::QueueWriteFailed => refusal_code::QUEUE_WRITE_FAILED,
+            Self::InstallationQueueMissing => refusal_code::INSTALLATION_QUEUE_MISSING,
         }
     }
     /// The code named exactly `name`; `None` for any other text, `usage` included.
