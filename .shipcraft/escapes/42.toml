@@ -4,3 +4,10 @@ repro = "docs/escapes/repro/poc058-E42.md"
 class = "write before refusal (new)"
 found_on = "765ffd7fb8321d2551ddc59704d9dfcb38eb76d7"
 date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-cli/tests/run_refusal_writes_nothing.rs"
+test = "dirty_tree_refusal_leaves_no_run_lock_and_no_journal"
+date = "2026-12-23"
+sha = "49a67c86bbc5d991f41357c31012506ecbc2d35d"

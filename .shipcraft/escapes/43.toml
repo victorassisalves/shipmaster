@@ -4,3 +4,10 @@ repro = "docs/escapes/repro/poc058-E43.md"
 class = "non-UTF-8 argv"
 found_on = "ae76b50f9ae3811f8bea80f2cb72b5fb1c8f468d"
 date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-cli/tests/item_argv_utf8.rs"
+test = "the_repro_of_e43_gets_the_item_usage_line"
+date = "2026-12-23"
+sha = "49a67c86bbc5d991f41357c31012506ecbc2d35d"

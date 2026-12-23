@@ -4,3 +4,10 @@ repro = "docs/escapes/repro/poc058-E38.md"
 class = "signals"
 found_on = "653347150ecdc7fec8f194fee2cab02c0a63c62d"
 date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-cli/tests/run_interrupt_group_lock.rs"
+test = "a_group_sigint_that_ends_shipcraft_red_before_the_run_reads_it_ends_the_red_attempt_interrupted"
+date = "2026-12-23"
+sha = "49a67c86bbc5d991f41357c31012506ecbc2d35d"

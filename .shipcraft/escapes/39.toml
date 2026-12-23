@@ -4,3 +4,10 @@ repro = "docs/escapes/repro/poc058-E39.md"
 class = "signals"
 found_on = "d15b3a7fa7d037dceb1434661cd4c0e4c738ed23"
 date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-cli/tests/run_interrupt_gh.rs"
+test = "sigterm_stops_the_gh_pr_read_after_shipcraft_pr"
+date = "2026-12-23"
+sha = "49a67c86bbc5d991f41357c31012506ecbc2d35d"

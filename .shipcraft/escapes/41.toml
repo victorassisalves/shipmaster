@@ -4,3 +4,10 @@ repro = "docs/escapes/repro/poc058-E41.md"
 class = "resume/state edge (new)"
 found_on = "a01ffac77391eacf63953def4ea70b7c144118de"
 date = "2026-12-22"
+
+[closed]
+kind = "suite-case"
+path = "crates/shipmaster-core/tests/run_resumable.rs"
+test = "a_rerun_that_meets_a_merged_or_closed_pr_never_advises_shipcraft_pr"
+date = "2026-12-23"
+sha = "49a67c86bbc5d991f41357c31012506ecbc2d35d"
