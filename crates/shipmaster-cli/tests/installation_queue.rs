@@ -677,7 +677,7 @@ fn wait_prints_its_commands_without_the_file() {
         f.folder.display()
     );
     let new = format!(
-        "Next: read {} and {}, if they exist, for why it did not start, and fix that; then run shipmaster start {q}",
+        "Next: read {} and {}, if they exist, for why it did not start, and fix that; then run shipmaster start",
         pending_shell_quote(&f.folder.join("queue.log").display().to_string()),
         pending_shell_quote(&f.folder.join("logs/p1-901.log").display().to_string())
     );
@@ -704,7 +704,7 @@ fn wait_prints_its_commands_without_the_file() {
         f.folder.display()
     );
     let new = format!(
-        "Next: shipmaster status shows what is in progress; if that can start, run shipmaster start {q} ({} says why when it does not); if not, finish or clear it first",
+        "Next: shipmaster status shows what is in progress; if that can start, run shipmaster start ({} says why when it does not); if not, finish or clear it first",
         pending_shell_quote(&f.folder.join("queue.log").display().to_string())
     );
     assert_eq!(text(&out.stdout), replace_line(&typed, &old, &new));
@@ -822,10 +822,16 @@ fn status_and_pending_print_their_own_commands_without_the_file() {
     ok(&out);
     let typed = f.typed(&["pending"]);
     ok(&typed);
+    let flag = format!("--queue={}", f.file.display());
+    let old_run = text(&typed.stdout)
+        .lines()
+        .find(|l| l.starts_with("  run: "))
+        .unwrap();
+    let new_run = old_run.replace(&pending_shell_quote(&flag), "--queue");
+    let rewritten = replace_line(&typed, old_run, &new_run);
     assert_eq!(
         text(&out.stdout),
-        replace_line(
-            &typed,
+        rewritten.replace(
             &format!(
                 "pending: 1 waiting for a person; shipmaster status {} shows the rest",
                 f.file.display()
@@ -834,14 +840,27 @@ fn status_and_pending_print_their_own_commands_without_the_file() {
         )
     );
     let d = doc(&f.run(&["pending", "--json"]));
-    let argv = d["entries"][0]["command"]["argv"].as_array().unwrap();
-    assert!(
-        argv.contains(&json!(format!("--queue={}", f.file.display()))),
-        "{d}"
-    );
-    for name in ["status", "pending"] {
-        ok(&f.equivalent(&f.c.root.join("other"), &[name, "--json"]));
+    let mut typed = doc(&f.typed(&["pending", "--json"]));
+    let command = &mut typed["entries"][0]["command"];
+    for arg in command["argv"].as_array_mut().unwrap() {
+        if *arg == json!(flag) {
+            *arg = json!("--queue");
+        }
     }
+    command["text"] = json!(
+        command["text"]
+            .as_str()
+            .unwrap()
+            .replace(&pending_shell_quote(&flag), "--queue")
+    );
+    assert_eq!(d, typed);
+    assert!(
+        d["entries"][0]["command"]["argv"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("--queue"))
+    );
+    ok(&f.equivalent(&f.c.root.join("other"), &["status", "--json"]));
     fs::create_dir_all(&f.folder).unwrap();
     fs::write(f.folder.join("answers.jsonl"), format!("{}\n", json!({"v":1,"id":"p1/901/refused/green-1","at_row":"2026-12-10T10:05:00.000Z","choice":"hold","at":"2026-12-11T00:00:00.000Z"}))).unwrap();
     let out = f.run(&["pending"]);
@@ -859,5 +878,20 @@ fn status_and_pending_print_their_own_commands_without_the_file() {
             "pending: 0 waiting for a person, 1 held by an answer; shipmaster status shows the rest"
         )
     );
-    ok(&f.equivalent(&f.c.root.join("other"), &["pending", "--json"]));
+    let d = doc(&f.run(&["pending", "--json"]));
+    let mut typed = doc(&f.typed(&["pending", "--json"]));
+    // Held entries suppress the printed run line but still expose command in JSON.
+    let command = &mut typed["entries"][0]["command"];
+    for arg in command["argv"].as_array_mut().unwrap() {
+        if *arg == json!(flag) {
+            *arg = json!("--queue");
+        }
+    }
+    command["text"] = json!(
+        command["text"]
+            .as_str()
+            .unwrap()
+            .replace(&pending_shell_quote(&flag), "--queue")
+    );
+    assert_eq!(d, typed);
 }

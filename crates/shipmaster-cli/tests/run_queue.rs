@@ -483,13 +483,19 @@ fn holder(path: &Path, pid: u32, dir: &Path) {
 fn usage_rejects_empty_duplicate_and_non_id_queue_arguments_even_for_dry_run() {
     let q = QueueCase::new("queue-usage", 1, 1);
     let flag = q.flag();
-    for flags in [
-        vec!["--queue"],
-        vec!["--queue="],
-        vec![flag.as_str(), flag.as_str()],
-    ] {
+    for flags in [vec!["--queue="], vec![flag.as_str(), flag.as_str()]] {
         exact(&q.output(&q.p1, "901", &flags), 2, "", USAGE);
     }
+    let missing = q.c.root.join("shipmaster-home/queue/queue.toml");
+    exact(
+        &q.output(&q.p1, "901", &["--queue"]),
+        1,
+        "",
+        &format!(
+            "shipmaster refused: shipmaster run --queue finds no installation queue\nWhy: --queue with no value names the installation queue, {}, and it does not exist\nNext: give the queue file's path with --queue=<file>, or run the item without --queue\n",
+            missing.display()
+        ),
+    );
     for item in [
         "docs/items/item-901-readme-word.md",
         "901.md",
@@ -497,7 +503,12 @@ fn usage_rejects_empty_duplicate_and_non_id_queue_arguments_even_for_dry_run() {
         "_1",
         &"1".repeat(41),
     ] {
-        for flags in [vec![flag.as_str()], vec![flag.as_str(), "--dry-run"]] {
+        for flags in [
+            vec![flag.as_str()],
+            vec![flag.as_str(), "--dry-run"],
+            vec!["--queue"],
+            vec!["--queue", "--dry-run"],
+        ] {
             exact(&q.output(&q.p1, item, &flags), 2, "", USAGE);
         }
     }

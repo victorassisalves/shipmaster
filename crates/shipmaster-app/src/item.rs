@@ -410,7 +410,8 @@ impl ItemReady {
         match (self.queue_runs, self.installation) {
             (true, true) => "shipmaster status".to_owned(),
             (true, false) => format!("shipmaster status {quoted}"),
-            (false, _) => format!("shipmaster start {quoted}"),
+            (false, true) => "shipmaster start".to_owned(),
+            (false, false) => format!("shipmaster start {quoted}"),
         }
     }
     /// The first line of the text view.

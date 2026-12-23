@@ -339,13 +339,21 @@ fn signal_text(signal: i32) -> String {
     }
 }
 
-/// Item 032's last line of a stop.
-fn stopped_line(signal: i32, running: usize, file: &Path) -> String {
+/// Item 032's last line of a stop; `status`: the `shipmaster status` command of the queue.
+fn stopped_line(signal: i32, running: usize, status: &str) -> String {
     format!(
-        "shipmaster queue: stopped by {}; it starts nothing more and sends no signal to a child; children this shipmaster queue started still running: {running}; shipmaster status {} shows what still runs",
+        "shipmaster queue: stopped by {}; it starts nothing more and sends no signal to a child; children this shipmaster queue started still running: {running}; {status} shows what still runs",
         signal_text(signal),
-        shown(file)
     )
+}
+
+/// `shipmaster status` of `spec`'s file; with no file for the installation queue (item 161).
+fn status_command(spec: &QueueSpec) -> String {
+    if spec.installation() {
+        "shipmaster status".to_owned()
+    } else {
+        format!("shipmaster status {}", shown(spec.file()))
+    }
 }
 
 /// A path as a line shows it: its `display()` text, control characters dropped but tab.
@@ -429,7 +437,7 @@ impl Run<'_, '_> {
                 shown(&log)
             ));
         }
-        let text = stopped_line(signal, running.len(), &self.file);
+        let text = stopped_line(signal, running.len(), &status_command(&self.spec));
         self.line(&text);
         QueueEnd::Stopped { signal }
     }
@@ -450,8 +458,8 @@ impl Run<'_, '_> {
 
     fn next_line(&self) -> String {
         format!(
-            "fix what the Why line says; shipmaster status {} shows what still runs; then run shipmaster queue again",
-            shown(&self.file)
+            "fix what the Why line says; {} shows what still runs; then run shipmaster queue again",
+            status_command(&self.spec)
         )
     }
 
@@ -935,7 +943,12 @@ impl Run<'_, '_> {
         let (key, refusal) = match self.ports.source.read(&self.file) {
             Ok(new) if new.file() == self.file => {
                 self.file_notices.clear();
-                self.spec = new;
+                // Item 161: the installation queue stays one when the file is read again.
+                self.spec = if self.spec.installation() {
+                    new.at_installation()
+                } else {
+                    new
+                };
                 self.plan()?;
                 return Ok(true);
             }
@@ -986,16 +999,16 @@ impl Run<'_, '_> {
         if self.alive() > 0 || !self.gather_works || !self.listing_works || self.started_in_plan {
             return false;
         }
-        let file = shown(&self.file);
+        let status = status_command(&self.spec);
         if self.held.is_empty() {
             self.line(&format!(
-                "shipmaster queue: done: no child runs, no item lock is held, and nothing in Now can start that this shipmaster queue has not started already; shipmaster status {file} says why the others wait"
+                "shipmaster queue: done: no child runs, no item lock is held, and nothing in Now can start that this shipmaster queue has not started already; {status} says why the others wait"
             ));
             return true;
         }
         let pairs: Vec<String> = self.held.iter().map(|(p, i)| format!("{p}/{i}")).collect();
         let text = format!(
-            "shipmaster queue: waiting for item locks: {}; shipmaster status {file} shows their holders",
+            "shipmaster queue: waiting for item locks: {}; {status} shows their holders",
             pairs.join(", ")
         );
         if self.waiting_line.as_ref() != Some(&text) {
@@ -1101,7 +1114,7 @@ pub fn queue_loop(
     let _guard = match take_queue_lock(spec, ports)? {
         LockTaken::Guard(guard) => guard,
         LockTaken::Stopped(signal) => {
-            out(&stopped_line(signal, 0, spec.file()));
+            out(&stopped_line(signal, 0, &status_command(spec)));
             return Ok(QueueEnd::Stopped { signal });
         }
     };

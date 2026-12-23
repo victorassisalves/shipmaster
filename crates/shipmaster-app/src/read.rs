@@ -17,7 +17,7 @@ use shipmaster_core::{
     PendingNoteProblem, PendingView, ProjectView, QueueEntry, QueueSource, QueueSpec, Refusal,
     RepairRead, Sha, ShipcraftReport, SlotKind, SlotProbe, SlotState, StatusPorts, StatusView,
     Timestamp, VcsDirs, VcsHistory, VcsRead, WallClock, WrongTestFiles, WrongTestStore,
-    gather_project, gather_unlisted, is_lock_path, pending_answer, pending_answer_store_refusal,
+    gather_project, gather_unlisted, is_lock_path, pending_answer, pending_answer_store_refusal_at,
     pending_answer_with_note, pending_answered_text, pending_change_text,
     pending_checkout_dirty_refusal, pending_note_refusal, pending_view, status_view,
     status_view_locks_unlisted,
@@ -209,13 +209,29 @@ pub fn answer(
     program: &Path,
     env: &Environment,
 ) -> Result<Answered, Refusal> {
+    answer_at(file, false, id, choice, program, env)
+}
+
+/// Item 161: `answer`; `installation`: the installation queue, whose texts name no file.
+pub fn answer_at(
+    file: &Path,
+    installation: bool,
+    id: &str,
+    choice: PendingChoice,
+    program: &Path,
+    env: &Environment,
+) -> Result<Answered, Refusal> {
     if let Some(refusal) = session_refusal(SessionCommand::Answer, env) {
         return Err(refusal);
     }
-    let spec = read_queue(file)?;
+    let spec = read_queue_at(file, installation)?;
     let store = AnswerFiles::new(&spec.folder());
     if let Err(e) = store.answers() {
-        return Err(pending_answer_store_refusal(spec.file(), &e));
+        return Err(pending_answer_store_refusal_at(
+            spec.file(),
+            &e,
+            installation,
+        ));
     }
     // The clock is read before the view: a run that takes the item lock after the view
     // records a `since` not older than this answer, so it spends a `retry`.
@@ -226,7 +242,11 @@ pub fn answer(
     let pending = judged_view(pending, &view, id);
     let answer = pending_answer(&pending, id, choice, at)?;
     if let Err(e) = store.append(&answer) {
-        return Err(pending_answer_store_refusal(spec.file(), &e));
+        return Err(pending_answer_store_refusal_at(
+            spec.file(),
+            &e,
+            installation,
+        ));
     }
     let text = pending_answered_text(&answer);
     Ok(Answered {
@@ -404,14 +424,31 @@ pub fn answer_with_note(
     program: &Path,
     env: &Environment,
 ) -> Result<Answered, Refusal> {
+    answer_with_note_at(file, false, id, choice, note, program, env)
+}
+
+/// Item 161: `answer_with_note`; `installation` as `answer_at` takes it.
+pub fn answer_with_note_at(
+    file: &Path,
+    installation: bool,
+    id: &str,
+    choice: PendingChoice,
+    note: &mut dyn std::io::Read,
+    program: &Path,
+    env: &Environment,
+) -> Result<Answered, Refusal> {
     if let Some(refusal) = session_refusal(SessionCommand::Answer, env) {
         return Err(refusal);
     }
     let note = read_note(id, note)?;
-    let spec = read_queue(file)?;
+    let spec = read_queue_at(file, installation)?;
     let store = AnswerFiles::new(&spec.folder());
     if let Err(e) = store.answers() {
-        return Err(pending_answer_store_refusal(spec.file(), &e));
+        return Err(pending_answer_store_refusal_at(
+            spec.file(),
+            &e,
+            installation,
+        ));
     }
     let at = SystemClock.now();
     let view = queue_view(&spec);
@@ -447,7 +484,11 @@ pub fn answer_with_note(
         answer = pending_answer_with_note(&pending, id, choice, at, &note)?;
     }
     if let Err(e) = store.append(&answer) {
-        return Err(pending_answer_store_refusal(spec.file(), &e));
+        return Err(pending_answer_store_refusal_at(
+            spec.file(),
+            &e,
+            installation,
+        ));
     }
     // Item 147: a change names the PR and the head it is for.
     let entry = pending.entries().iter().find(|entry| entry.id() == id);

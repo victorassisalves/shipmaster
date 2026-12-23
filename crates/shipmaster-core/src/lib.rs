@@ -367,6 +367,7 @@ pub mod refusal_code {
     pub const ITEM_NOT_READY: &str = "item_not_ready";
     pub const QUEUE_FILE_CHANGED: &str = "queue_file_changed";
     pub const QUEUE_WRITE_FAILED: &str = "queue_write_failed";
+    pub const INSTALLATION_QUEUE_MISSING: &str = "installation_queue_missing";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
@@ -408,6 +409,7 @@ pub enum RefusalCode {
     ItemNotReady,
     QueueFileChanged,
     QueueWriteFailed,
+    InstallationQueueMissing,
 }
 impl RefusalCode {
     /// Every code, in the order of `refusal_code`'s constants.
@@ -446,6 +448,7 @@ impl RefusalCode {
         Self::ItemNotReady,
         Self::QueueFileChanged,
         Self::QueueWriteFailed,
+        Self::InstallationQueueMissing,
     ];
     /// The code's name: the `refusal_code` constant of the same name.
     pub fn as_str(self) -> &'static str {
@@ -484,6 +487,7 @@ impl RefusalCode {
             Self::ItemNotReady => refusal_code::ITEM_NOT_READY,
             Self::QueueFileChanged => refusal_code::QUEUE_FILE_CHANGED,
             Self::QueueWriteFailed => refusal_code::QUEUE_WRITE_FAILED,
+            Self::InstallationQueueMissing => refusal_code::INSTALLATION_QUEUE_MISSING,
         }
     }
     /// The code named exactly `name`; `None` for any other text, `usage` included.

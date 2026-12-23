@@ -1,7 +1,7 @@
 //! `shipmaster close <file> <project> <id>... --from-report|--pr=<number>` (item 134): a
 //! person records old items as delivered, one `closed` row each in the project's journal.
 
-use std::path::Path;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 const CLOSE_USAGE: &str =
@@ -38,8 +38,14 @@ pub(crate) fn close(args: &[String]) -> ExitCode {
     if from_report.is_some() == pr.is_some() {
         return usage();
     }
-    let [file, project, given @ ..] = &positional[..] else {
-        return usage();
+    // Item 161 (choice 4): the first word is the file unless it is a project name; then the
+    // file is the installation queue's.
+    let (typed, project, given) = match &positional[..] {
+        [first, given @ ..] if shipmaster_app::item::is_project_name(first) => {
+            (None, *first, given)
+        }
+        [file, project, given @ ..] => (Some(*file), *project, given),
+        _ => return usage(),
     };
     if given.is_empty() || !given.iter().all(|id| crate::is_item_id(id)) {
         return usage();
@@ -53,8 +59,16 @@ pub(crate) fn close(args: &[String]) -> ExitCode {
     if pr.is_some() && ids.len() != 1 {
         return usage();
     }
+    let file = match typed {
+        Some(file) => PathBuf::from(file),
+        None => match crate::installed("close", false) {
+            Ok(Some(file)) => file,
+            Ok(None) => return usage(),
+            Err(code) => return code,
+        },
+    };
     let env = shipmaster_app::rules::Environment::read();
-    match shipmaster_app::close::close(Path::new(file), project, &ids, pr, &env) {
+    match shipmaster_app::close::close(&file, project, &ids, pr, &env) {
         Ok(text) => {
             crate::show(text);
             ExitCode::SUCCESS

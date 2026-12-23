@@ -44,7 +44,7 @@ use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
@@ -274,6 +274,8 @@ fn run(args: &[String]) -> ExitCode {
     let mut draft = false;
     let (mut ci_cap, mut review_cap) = (None, None);
     let (mut merge_wait, mut notify, mut queue) = (None, None, None);
+    // Item 161: a bare `--queue`, the installation queue's file.
+    let mut bare_queue = None;
     let mut positional = Vec::new();
     for arg in args {
         let flag = if arg == "--dry-run" {
@@ -299,6 +301,8 @@ fn run(args: &[String]) -> ExitCode {
             once(&mut notify, path)
         } else if let Some(value) = arg.strip_prefix("--queue=") {
             once(&mut queue, Some(value).filter(|file| !file.is_empty()))
+        } else if arg == "--queue" {
+            once(&mut bare_queue, Some(()))
         } else if arg.starts_with('-') {
             Err(())
         } else {
@@ -312,10 +316,29 @@ fn run(args: &[String]) -> ExitCode {
     let [project, item] = positional[..] else {
         return usage();
     };
-    if queue.is_some() && !is_item_id(item) {
+    if (queue.is_some() && bare_queue.is_some())
+        || ((queue.is_some() || bare_queue.is_some()) && !is_item_id(item))
+    {
         return usage();
     }
+    let installed;
     if !dry_run {
+        let env = Environment::read();
+        // Item 161 (choice 5): outside an agent session, a bare `--queue` is the installation
+        // queue's file; inside one, the run's own session refusal comes first.
+        if bare_queue.is_some() && !env.agent_session {
+            let rule = shipmaster_platform::data_rule();
+            match shipmaster_app::find::run_queue(rule, &home_vars()) {
+                Ok(file) => {
+                    installed = file.to_string_lossy().into_owned();
+                    queue = Some(installed.as_str());
+                }
+                Err(refusal) => {
+                    say(refusal);
+                    return ExitCode::from(1);
+                }
+            }
+        }
         // Items 073, 049, 050, 026, 020, 052 and 027: the safety checks of a write run, in
         // their order, before anything else of the run; the run use case applies them and
         // keeps the item lock (items 093 and 100).
@@ -335,14 +358,13 @@ fn run(args: &[String]) -> ExitCode {
             // Item 096: `orq run`'s item lock holds until its process exits (item 027).
             lock_ends_with_run: false,
         };
-        let prepared =
-            match shipmaster_app::run::check_and_prepare(&request, options, &Environment::read()) {
-                Ok(prepared) => prepared,
-                Err(refusal) => {
-                    say(refusal);
-                    return ExitCode::from(1);
-                }
-            };
+        let prepared = match shipmaster_app::run::check_and_prepare(&request, options, &env) {
+            Ok(prepared) => prepared,
+            Err(refusal) => {
+                say(refusal);
+                return ExitCode::from(1);
+            }
+        };
         let first = match watch_signals() {
             Ok(first) => first,
             Err(error) => {
@@ -501,6 +523,13 @@ pub(crate) fn found_file(
         .map_err(|refusal| refuse(command, json, &refusal))
 }
 
+/// Item 161: the installation queue's file of `command` given no file, never the list:
+/// `None` inside an agent session or with no installation queue, for the usage line; `Err`
+/// once a refusal is written.
+pub(crate) fn installed(command: &str, json: bool) -> Result<Option<PathBuf>, ExitCode> {
+    Ok(found_file(command, json, false)?.map(|found| found.file))
+}
+
 /// The three variables of the data folder (item 153), read here only.
 pub(crate) fn home_vars() -> shipmaster_app::find::HomeVars {
     shipmaster_app::find::HomeVars {
@@ -586,10 +615,18 @@ fn queue(args: &[String]) -> ExitCode {
             positional.push(arg.as_str());
         }
     }
-    let [file] = positional[..] else {
-        return queue_usage();
+    // Item 161: with no file, the installation queue; never the list.
+    let (file, installation) = match positional[..] {
+        [file] => (PathBuf::from(file), false),
+        [] => match installed("queue", false) {
+            Ok(Some(file)) => (file, true),
+            Ok(None) => return queue_usage(),
+            Err(code) => return code,
+        },
+        _ => return queue_usage(),
     };
-    let prepared = match shipmaster_app::queue::prepare(Path::new(file), &Environment::read()) {
+    let env = Environment::read();
+    let prepared = match shipmaster_app::queue::prepare_at(&file, installation, &env) {
         Ok(prepared) => prepared,
         Err(refusal) => {
             say(refusal);
@@ -648,19 +685,27 @@ fn own_program(command: &str) -> Result<std::path::PathBuf, ExitCode> {
 /// `shipmaster start <file>` (item 143): `shipmaster queue <file>` in the background; it
 /// returns once that queue holds its lock, or says which queue already holds it.
 fn start(args: &[String]) -> ExitCode {
-    let [file] = args else {
-        return start_usage();
+    let (file, installation) = match args {
+        [file] if !file.starts_with('-') => (PathBuf::from(file), false),
+        // Item 161: with no file, the installation queue; never the list.
+        [] => match installed("start", false) {
+            Ok(Some(file)) => (file, true),
+            Ok(None) => return start_usage(),
+            Err(code) => return code,
+        },
+        _ => return start_usage(),
     };
-    if file.starts_with('-') {
-        return start_usage();
-    }
     let program = match own_program("start") {
         Ok(program) => program,
         Err(code) => return code,
     };
-    match shipmaster_app::queue::start(Path::new(file), &program, &Environment::read()) {
+    let env = Environment::read();
+    match shipmaster_app::queue::start_at(&file, installation, &program, &env) {
         Ok(started) => {
-            show(shipmaster_app::queue::started_text(&started));
+            show(shipmaster_app::queue::started_text_at(
+                &started,
+                installation,
+            ));
             ExitCode::SUCCESS
         }
         Err(refusal) => {

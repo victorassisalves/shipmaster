@@ -617,7 +617,12 @@ pub fn pending_view(
             .map(PathBuf::from)
             .and_then(listed);
         let project_text = path.map(|p| p.display().to_string()).unwrap_or_default();
-        let queue = format!("--queue={file_text}");
+        // Item 161 (choice 9): a bare `--queue` reaches the installation queue.
+        let queue = if spec.installation() {
+            "--queue".to_owned()
+        } else {
+            format!("--queue={file_text}")
+        };
         let mut rerun: Vec<&str> = vec![&program, "run", &project_text, item, "--worktree", &queue];
         rerun.extend(spec.flags().iter().map(String::as_str));
         let decisions = item_file
@@ -1025,14 +1030,27 @@ fn answer_of(
     noted: bool,
 ) -> Result<PendingAnswer, Refusal> {
     let file = view.file().display().to_string();
+    // Item 161: `shipmaster pending` as these texts name it, with no file for the
+    // installation queue.
+    let (pending, pending_quoted) = if view.installation {
+        (
+            "shipmaster pending".to_owned(),
+            "shipmaster pending".to_owned(),
+        )
+    } else {
+        (
+            format!("shipmaster pending {file}"),
+            format!("shipmaster pending {}", pending_shell_quote(&file)),
+        )
+    };
     let Some(entry) = view.entries().iter().find(|entry| entry.id() == id) else {
         return Err(Refusal::new(
             "shipmaster",
             &format!("{id} is not a wait shipmaster pending lists for {file}"),
             &format!(
-                "shipmaster pending {file} lists no entry with this id now; an entry leaves the list when its wait ends, and a new journal row gives it a new id"
+                "{pending} lists no entry with this id now; an entry leaves the list when its wait ends, and a new journal row gives it a new id"
             ),
-            &format!("run shipmaster pending {file} and answer an id it lists"),
+            &format!("run {pending} and answer an id it lists"),
         )
         .with_kind(crate::RefusalCode::AnswerIdUnknown)
         .with_arg(crate::refusal_arg::ID, id)
@@ -1044,11 +1062,10 @@ fn answer_of(
             "shipmaster",
             &format!("{id} takes no answer {}", choice.name()),
             &format!(
-                "shipmaster pending {} --json lists in accepts what an entry takes, and this one does not list {} now",
-                pending_shell_quote(&file),
+                "{pending_quoted} --json lists in accepts what an entry takes, and this one does not list {} now",
                 choice.name()
             ),
-            &format!("do what its next line in shipmaster pending {file} says"),
+            &format!("do what its next line in {pending} says"),
         )
         .with_kind(crate::RefusalCode::AnswerChoiceNotTaken)
         .with_arg(crate::refusal_arg::ID, id)
@@ -1089,7 +1106,7 @@ fn answer_of(
                 "its action is {}; retry answers only a rerun or pr_stage entry, and hold only a rerun, pr_stage or judge_test entry",
                 entry.action()
             ),
-            &format!("do what its next line in shipmaster pending {file} says"),
+            &format!("do what its next line in {pending} says"),
         )
         .with_kind(crate::RefusalCode::AnswerChoiceNotTaken)
         .with_arg(crate::refusal_arg::ID, id)
@@ -1117,13 +1134,29 @@ pub fn pending_answer_session_refusal(marker: &str) -> Refusal {
 
 /// Item 069: the answers file of the queue file `file` cannot be read or written.
 pub fn pending_answer_store_refusal(file: &Path, error: &ToolError) -> Refusal {
+    pending_answer_store_refusal_at(file, error, false)
+}
+
+/// Item 161: `pending_answer_store_refusal`; `installation`: the installation queue, whose
+/// answers file is quoted.
+pub fn pending_answer_store_refusal_at(
+    file: &Path,
+    error: &ToolError,
+    installation: bool,
+) -> Refusal {
     let file = file.display().to_string();
+    let answers = format!("{file}.orq/{PENDING_ANSWERS_FILE}");
+    let answers = if installation {
+        pending_shell_quote(&answers)
+    } else {
+        answers
+    };
     Refusal::new(
         "shipmaster",
         &format!("shipmaster answer cannot use the answers of {file}"),
         &crate::status::tool(error),
         &format!(
-            "fix what the Why line says (shipmaster keeps the answers of {file} in {file}.orq/{PENDING_ANSWERS_FILE}), then run shipmaster answer again"
+            "fix what the Why line says (shipmaster keeps the answers of {file} in {answers}), then run shipmaster answer again"
         ),
     )
     .with_kind(crate::RefusalCode::AnswersUnusable)
@@ -1459,7 +1492,11 @@ impl PendingView {
         };
         let project_text = project.path().display().to_string();
         let program = program.display().to_string();
-        let queue = format!("--queue={file}");
+        let queue = if self.installation {
+            "--queue".to_owned()
+        } else {
+            format!("--queue={file}")
+        };
         let mut argv: Vec<&str> = vec![&program, "run", &project_text, item, "--worktree", &queue];
         argv.extend(spec.flags().iter().map(String::as_str));
         let folder = pending_shell_quote(&shown_path(&folder));
@@ -1874,7 +1911,14 @@ impl PendingView {
     /// The entry accepts both verdicts when every rule of "When a verdict is offered" holds;
     /// else the view is unchanged.
     pub fn with_judge(mut self, status: &StatusView, id: &str, read: &JudgeRead) -> PendingView {
-        let file = pending_shell_quote(&self.file.display().to_string());
+        let answer = if self.installation {
+            "shipmaster answer".to_owned()
+        } else {
+            format!(
+                "shipmaster answer {}",
+                pending_shell_quote(&self.file.display().to_string())
+            )
+        };
         let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) else {
             return self;
         };
@@ -1907,7 +1951,7 @@ impl PendingView {
         };
         let quoted = pending_shell_quote(&entry.id);
         entry.next = format!(
-            "decide whether {test} is wrong; the report says why the GREEN thinks so; then run shipmaster answer {file} {quoted} test_wrong, and a new RED session repairs the test, or shipmaster answer {file} {quoted} test_right, and a new GREEN session keeps it; both take a note with --note; the repair by hand that AGENTS.md describes also works"
+            "decide whether {test} is wrong; the report says why the GREEN thinks so; then run {answer} {quoted} test_wrong, and a new RED session repairs the test, or {answer} {quoted} test_right, and a new GREEN session keeps it; both take a note with --note; the repair by hand that AGENTS.md describes also works"
         );
         if entry.reason != "wrong_test" {
             entry.wrong_test = pending.test().map(str::to_owned);

@@ -213,10 +213,14 @@ fn next(file: &Path, running: bool, installed: bool) -> String {
             file.display()
         )
     } else {
+        let start = if installed {
+            "shipmaster start".into()
+        } else {
+            format!("shipmaster start {}", quote(file))
+        };
         format!(
-            "Next: no shipmaster queue runs on {}; run shipmaster start {} to start it",
-            file.display(),
-            quote(file)
+            "Next: no shipmaster queue runs on {}; run {start} to start it",
+            file.display()
         )
     }
 }
@@ -254,6 +258,8 @@ fn moved(
         } else {
             format!("shipmaster status {}", quote(file))
         }
+    } else if installed {
+        "shipmaster start".into()
     } else {
         format!("shipmaster start {}", quote(file))
     };

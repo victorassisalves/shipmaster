@@ -353,7 +353,7 @@ impl Texts<'_> {
     /// Exit 12; `grace` for row 9, `queue` when a queue runs.
     fn stopped(&self, queue: bool, other: bool) -> Waited {
         let file = self.file();
-        let start = self.command(&["start", &file]);
+        let start = self.with_file("start");
         let queue_log = self.path(format!("{}/queue.log", self.folder()));
         let log = self.log();
         let reason = self.seen.entry.and_then(StatusEntry::reason);
@@ -417,7 +417,7 @@ impl Texts<'_> {
             &format!(
                 "check the id, or put \"{}\" in now in {file} and run {}",
                 self.head(),
-                self.command(&["start", &file])
+                self.with_file("start")
             ),
         )
     }
