@@ -61,7 +61,7 @@ Decisions (each does the recommended answer, open to the owner):
 
 ## Acceptance criteria
 
-1. With `SHIPMASTER_POLL_MS=250`, a 5 s sleep of either real clock ends after about 250 ms.
+1. With `SHIPMASTER_POLL_MS=250`, a 5 s sleep of either real clock ends after about 250 ms, and with `400` after about 400 ms.
 2. A sleep shorter than the cap keeps its length.
 3. Unset, or with a value that is not a whole number from 250 in digits only, a sleep keeps its length.
 4. For an item in `later` that nothing runs, `shipmaster wait` with the variable reads again after the cap and prints the same bytes, with the same exit code, as without it.
@@ -72,10 +72,10 @@ Decisions (each does the recommended answer, open to the owner):
 
 In `crates/shipmaster-app/tests/poll_cap.rs` (new). Each sleep runs in a process of its own: the test binary starts itself with `--exact child_sleeps_once`, a helper that returns at once without its own variables, so no test changes the runner's environment.
 
-1. `a_long_sleep_ends_at_the_cap`: both clocks, `250`, asked for 5 s: from 250 ms to under 2 s. Fails at RED: 5 s.
+1. `a_long_sleep_ends_at_the_cap`: both clocks, `250` and `400`, asked for 5 s: from the cap to under 2 s. Fails at RED: 5 s.
 2. `a_sleep_under_the_cap_keeps_its_length`: both clocks, `60000`, asked for 600 ms: from 600 ms to under 20 s. Passes at RED (a control).
 3. `unset_or_not_a_number_from_250_changes_nothing`: both clocks, asked for 600 ms: unset, empty, `0`, `249`, `-250`, `+250`, `250.5`, ` 250`, `250ms` and a number over 64 bits: at least 600 ms, and nothing on stderr. The children run at the same time. Passes at RED (a control).
-4. `a_capped_run_clock_still_wakes_on_the_cancel`: `60000`, `RunClock` asked for 30 s, another thread cancels after 100 ms: from 100 ms to under 5 s. Passes at RED (a control).
+4. `a_capped_run_clock_still_wakes_on_the_cancel`: `10000`, so the cap shortens the sleep, `RunClock` asked for 30 s, another thread cancels after 100 ms: from 100 ms to under 5 s. Passes at RED (a control).
 
 In `crates/shipmaster-cli/tests/poll_cap.rs` (new):
 
@@ -98,7 +98,7 @@ None changes. The whole workspace ran with the variable unset and with it set to
 
 On macOS, 16 cores, 4 test threads, main at 4e80318. The prototype: one function in `shipmaster-platform`, called by both clocks.
 
-1. At RED (the product files of main), cases 1 and 5 failed and cases 2, 3 and 4 passed, 3 of 3 runs. With the prototype all 5 passed, 7 of 7 runs. Another session checked the first draft and its 4 cases with nine wrong versions of the code; two passed them all: a cap that ignores the cancel, and a line printed for a bad value. Case 4 and the stderr check of case 3 were added for them, and each now fails its wrong version. On that first draft, in 5 runs made on battery while the machine went to sleep and beside another build, some had one failed test, whose name was not kept; the time bound of case 5 was widened after that.
+1. At RED (the product files of main), cases 1 and 5 failed and cases 2, 3 and 4 passed, 3 of 3 runs. With the prototype all 5 passed, 7 of 7 runs. Another session checked the first draft and its 4 cases with nine wrong versions of the code; two passed them all: a cap that ignores the cancel, and a line printed for a bad value. Case 4 and the stderr check of case 3 were added for them, and each now fails its wrong version. On that first draft, in 5 runs made on battery while the machine went to sleep and beside another build, some had one failed test, whose name was not kept; the time bound of case 5 was widened after that. The review of PR 260 then asked for the `400` of case 1 and for a cap under the asked sleep in case 4 (it was `60000`); neither was run with the prototype.
 2. The workspace with the variable unset: 1,954 of 1,955 in 424 s of tests, and later, with the new files, 1,959 of 1,960 in 465 s. The two failures are not this item's. `wait_prints_its_commands_without_the_file` compared two outputs and only one had item 144's line `this machine probably slept`. `timeout_kills_the_group_and_cleans_codex_output_directory` passed 3 of 3 alone afterwards.
 3. The workspace with `SHIPMASTER_POLL_MS=250` for every test: 1,955 of 1,955 in 366 s, and later, with the new files, 1,960 of 1,960 in 297 s (before case 4 was added). The load of the machine was not the same in the four runs, so they say that the suite gets faster locally, not by how much. One more run is void: it shared the machine with another build and a sleep, had 12 failures in about 1,050 tests, every one a time limit or a fake program that started too late, and was stopped. The tests below are from the first run of each kind.
 
