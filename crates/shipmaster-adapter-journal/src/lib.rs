@@ -80,8 +80,30 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn sleep(&self, duration: Duration) {
-        std::thread::sleep(duration);
+        std::thread::sleep(poll_capped(duration));
     }
+}
+
+/// Item 162: `duration`, or the cap `SHIPMASTER_POLL_MS` sets for tests when it is shorter.
+/// The variable is read once per process; a value that is not ASCII digits for a number
+/// from 250 that fits in 64 bits is as if it were unset (spec-04).
+pub fn poll_capped(duration: Duration) -> Duration {
+    static CAP: std::sync::OnceLock<Option<Duration>> = std::sync::OnceLock::new();
+    match CAP.get_or_init(|| {
+        std::env::var_os("SHIPMASTER_POLL_MS").and_then(|value| poll_cap_of(&value))
+    }) {
+        Some(cap) => duration.min(*cap),
+        None => duration,
+    }
+}
+
+fn poll_cap_of(value: &std::ffi::OsStr) -> Option<Duration> {
+    let text = value.to_str()?;
+    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let millis = text.parse::<u64>().ok()?;
+    (millis >= 250).then(|| Duration::from_millis(millis))
 }
 
 impl WallClock for SystemClock {
