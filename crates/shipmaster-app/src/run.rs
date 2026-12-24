@@ -697,6 +697,7 @@ impl Interrupted {
 }
 
 /// Item 096: the run's clock: sleeps in steps of at most 100 ms, returns at the cancel.
+/// Item 162: a sleep lasts at most the test cap `SHIPMASTER_POLL_MS` sets.
 pub struct RunClock {
     cancel: Cancel,
 }
@@ -707,7 +708,7 @@ impl RunClock {
 }
 impl shipmaster_core::Clock for RunClock {
     fn sleep(&self, duration: Duration) {
-        let until = Instant::now() + duration;
+        let until = Instant::now() + shipmaster_adapter_journal::poll_capped(duration);
         loop {
             if self.cancel.is_cancelled() {
                 return;
