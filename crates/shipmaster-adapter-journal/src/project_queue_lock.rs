@@ -217,7 +217,8 @@ impl ProjectQueueLockFile {
                 None => ProjectLockTake::Other(OtherQueue::new(&shown, None)),
             });
         }
-        if let Some(h) = text_of(&lock).filter(|h| h.file != mine) {
+        // Another file, or this one before the project was renamed in it.
+        if let Some(h) = text_of(&lock).filter(|h| h.file != mine || h.project != project) {
             match children_hold(&h.file, &h.project) {
                 Ok(false) => {}
                 Ok(true) => {
