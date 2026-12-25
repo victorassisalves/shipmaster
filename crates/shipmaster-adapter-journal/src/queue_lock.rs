@@ -62,7 +62,7 @@ impl QueueEditLock {
 
 /// `<folder>/<name>` opened to read and write, made when missing, with its folder (mode 0700);
 /// a link in place of either refused.
-fn open_lock(folder: &Path, name: &str) -> Result<(File, PathBuf), ToolError> {
+pub(crate) fn open_lock(folder: &Path, name: &str) -> Result<(File, PathBuf), ToolError> {
     match shipmaster_platform::create_private_dir(folder) {
         Ok(()) => {}
         Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
@@ -158,37 +158,8 @@ impl QueueLockFile {
         Some(QueueHolder { pid, since })
     }
 
-    /// `queue.lock` opened to read, a regular file and no link; `None` when it or its
-    /// folder is missing.
     fn open_to_read(&self) -> Result<Option<File>, ToolError> {
-        shipmaster_platform::links::real_root(&self.folder).map_err(failed)?;
-        let path = self.folder.join("queue.lock");
-        let shown = path.display();
-        let cannot_read = |e: std::io::Error| failed(format!("cannot read {shown}: {e}"));
-        let not_regular = || failed(format!("cannot read {shown}: not a regular file"));
-        match fs::symlink_metadata(&path) {
-            Ok(meta) if !meta.file_type().is_file() => return Err(not_regular()),
-            Ok(_) => {}
-            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-                return Ok(None);
-            }
-            Err(e) => return Err(cannot_read(e)),
-        }
-        let file = match shipmaster_platform::open(
-            OpenOptions::new().read(true),
-            &path,
-            crate::NO_FOLLOW_NO_WAIT,
-        ) {
-            Ok(file) => file,
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(e) if shipmaster_platform::links::is_loop(&e) => return Err(not_regular()),
-            Err(e) => return Err(cannot_read(e)),
-        };
-        match file.metadata() {
-            Ok(meta) if !meta.file_type().is_file() => Err(not_regular()),
-            Ok(_) => Ok(Some(file)),
-            Err(e) => Err(cannot_read(e)),
-        }
+        open_to_read(&self.folder, "queue.lock")
     }
 
     pub fn folder(&self) -> &Path {
@@ -196,7 +167,40 @@ impl QueueLockFile {
     }
 }
 
-fn failed(detail: String) -> ToolError {
+/// `<folder>/<name>` opened to read, a regular file and no link; `None` when it or its
+/// folder is missing. Creates nothing (items 030 and 163).
+pub(crate) fn open_to_read(folder: &Path, name: &str) -> Result<Option<File>, ToolError> {
+    shipmaster_platform::links::real_root(folder).map_err(failed)?;
+    let path = folder.join(name);
+    let shown = path.display();
+    let cannot_read = |e: std::io::Error| failed(format!("cannot read {shown}: {e}"));
+    let not_regular = || failed(format!("cannot read {shown}: not a regular file"));
+    match fs::symlink_metadata(&path) {
+        Ok(meta) if !meta.file_type().is_file() => return Err(not_regular()),
+        Ok(_) => {}
+        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            return Ok(None);
+        }
+        Err(e) => return Err(cannot_read(e)),
+    }
+    let file = match shipmaster_platform::open(
+        OpenOptions::new().read(true),
+        &path,
+        crate::NO_FOLLOW_NO_WAIT,
+    ) {
+        Ok(file) => file,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) if shipmaster_platform::links::is_loop(&e) => return Err(not_regular()),
+        Err(e) => return Err(cannot_read(e)),
+    };
+    match file.metadata() {
+        Ok(meta) if !meta.file_type().is_file() => Err(not_regular()),
+        Ok(_) => Ok(Some(file)),
+        Err(e) => Err(cannot_read(e)),
+    }
+}
+
+pub(crate) fn failed(detail: String) -> ToolError {
     ToolError::Failed {
         what: "queue lock".into(),
         detail,
@@ -204,7 +208,7 @@ fn failed(detail: String) -> ToolError {
 }
 
 /// At most `MAX_TEXT + 1` bytes of `file` from its start; `None` on a read error.
-fn read_text(file: &File) -> Option<Vec<u8>> {
+pub(crate) fn read_text(file: &File) -> Option<Vec<u8>> {
     let mut text = Vec::new();
     // The descriptor's offset is 0: it was just opened and never read or written.
     file.take(MAX_TEXT + 1)

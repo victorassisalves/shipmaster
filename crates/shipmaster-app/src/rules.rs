@@ -3,11 +3,12 @@
 //! `--notify`'s checks, the discovery card gate and the item lock of a `--queue` run.
 use shipmaster_adapter_git::GitCli;
 use shipmaster_adapter_item_files::{ItemFiles, QueueFile};
-use shipmaster_adapter_journal::{ItemLockFiles, SystemClock};
+use shipmaster_adapter_journal::{ItemLockFiles, ProjectQueueLockFile, SystemClock};
 use shipmaster_adapter_notify::CommandNotifier;
 use shipmaster_adapter_shipcraft::ShipcraftCli;
 use shipmaster_core::{
-    Areas, ItemLockGuard, ItemSource, QueueSource, QueueSpec, Refusal, take_item_lock_now,
+    Areas, ItemLockGuard, ItemSource, QueueSource, QueueSpec, Refusal, VcsDirs,
+    project_in_other_queue_refusal, take_item_lock_now,
 };
 use std::path::Path;
 
@@ -248,6 +249,21 @@ fn queue_refusal(
             &format!("its path {c} holds a control character, which a slot file cannot record"),
             "move the project to a path without control characters, or run shipmaster run without --queue",
         ));
+    }
+    // Item 163: another file's queue plans the project; probed before the folder is made.
+    // A free lock, a text shipmaster did not write and a lock that cannot be read go on.
+    if let Ok(common_dir) = GitCli::new(&canonical).common_dir() {
+        let lock = ProjectQueueLockFile::new(&common_dir);
+        if let Ok(Some(other)) = lock.held_by_other(spec.file())
+            && other.pid().is_some()
+        {
+            return Err(project_in_other_queue_refusal(
+                &name,
+                spec.file(),
+                &other,
+                &lock.path(),
+            ));
+        }
     }
     let folder = spec.folder();
     let d = show(&folder);

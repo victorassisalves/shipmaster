@@ -5,12 +5,14 @@
 use crate::read::{GitBaseFetch, gather_projects};
 use crate::rules::{Environment, SessionCommand, notify_program, session_refusal};
 use shipmaster_adapter_agent::ChildProcesses;
+use shipmaster_adapter_git::GitCli;
 use shipmaster_adapter_item_files::QueueFile;
-use shipmaster_adapter_journal::{ItemLockFiles, QueueLockFile, SystemClock};
+use shipmaster_adapter_journal::{ItemLockFiles, ProjectQueueLockFile, QueueLockFile, SystemClock};
 use shipmaster_adapter_notify::CommandNotifier;
 use shipmaster_core::{
-    ChildExit, Children, QueueEnd, QueueFacts, QueueFactsRead, QueuePorts, QueueSource, QueueSpec,
-    QueueStop, Refusal, pending_waits, queue_facts_of, queue_loop, status_view,
+    ChildExit, Children, ProjectLockTake, ProjectQueueLock, QueueEnd, QueueFacts, QueueFactsRead,
+    QueuePorts, QueueProject, QueueSource, QueueSpec, QueueStop, Refusal, Timestamp, ToolError,
+    VcsDirs, pending_waits, queue_facts_of, queue_loop, status_view,
 };
 use std::path::Path;
 use std::time::SystemTime;
@@ -116,11 +118,34 @@ impl PreparedQueue {
         )
         .with_base_fetch(&GitBaseFetch)
         .with_stop(stop)
+        .with_project_locks(&ProjectLocks)
         .with_wait_lines();
         if let Some(notifier) = &self.notifier {
             ports = ports.with_notifier(notifier);
         }
         queue_loop(&self.spec, once, &ports, out)
+    }
+}
+
+/// Item 163: each project's queue lock in its git common dir; a project with no path or no
+/// git common dir has none.
+struct ProjectLocks;
+impl ProjectQueueLock for ProjectLocks {
+    fn take(
+        &self,
+        project: &QueueProject,
+        file: &Path,
+        since: Timestamp,
+    ) -> Result<ProjectLockTake, ToolError> {
+        let Some(path) = project.path() else {
+            return Ok(ProjectLockTake::NoLock);
+        };
+        match GitCli::new(path).common_dir() {
+            Ok(common_dir) => {
+                ProjectQueueLockFile::new(&common_dir).take(project.name(), file, since)
+            }
+            Err(_) => Ok(ProjectLockTake::NoLock),
+        }
     }
 }
 

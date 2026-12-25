@@ -66,7 +66,7 @@ Rule:
 - A write that would land outside the list, for example through a symlink, is refused before it happens. Detecting it afterwards is not enough.
 - The list must hold at least the following. It is a starting list, and the item that adds it checks it against every write site first:
   - In the project: the item branch, commits on it, the stash during a wrong-test repair, and `refs/remotes/origin/main` (the base fetch changes only remote-tracking refs, spec-05).
-  - In the git common dir: `orq/journal.jsonl` and `orq/items/<item>/packs/`. In the checkout's own git dir: `orq/run.lock`.
+  - In the git common dir: `orq/journal.jsonl`, `orq/items/<item>/packs/` and `orq/queue-project.lock` (item 163). In the checkout's own git dir: `orq/run.lock`.
   - On the remote: the push of the item branch, the PR that `shipcraft pr` opens and updates, and the rerun of an Actions run's failed jobs that spec-04 bounds (item 137).
   - Next to the main checkout: `<main checkout>.orq/item-<id>` (item 017) and `<main checkout>.orq/draft-<id>` (item 050).
   - Next to a queue file: `<file>.orq/` with its locks, logs, item locks and slot files (spec-05).
