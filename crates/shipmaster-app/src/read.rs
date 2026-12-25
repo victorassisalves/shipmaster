@@ -9,6 +9,7 @@ use shipmaster_adapter_git::GitCli;
 use shipmaster_adapter_item_files::{ItemFiles, QueueFile};
 use shipmaster_adapter_journal::{
     AnswerFiles, ItemLockFiles, JournalFiles, ProjectQueueFiles, SlotFiles, SystemClock,
+    imported_queue,
 };
 use shipmaster_adapter_shipcraft::ShipcraftCli;
 use shipmaster_core::{
@@ -19,8 +20,8 @@ use shipmaster_core::{
     Timestamp, VcsDirs, VcsHistory, VcsRead, WallClock, WrongTestFiles, WrongTestStore,
     gather_project, gather_unlisted, is_lock_path, pending_answer, pending_answer_store_refusal_at,
     pending_answer_with_note, pending_answered_text, pending_change_text,
-    pending_checkout_dirty_refusal, pending_note_refusal, pending_view, status_view,
-    status_view_locks_unlisted,
+    pending_checkout_dirty_refusal, pending_note_refusal, pending_view,
+    queue_file_imported_refusal, status_view, status_view_locks_unlisted,
 };
 use std::path::Path;
 use std::sync::Arc;
@@ -43,9 +44,25 @@ pub struct Answered {
 
 /// The queue file read of `status`, `pending` and `answer`, refused as `orq` refuses it.
 pub(crate) fn read_queue(file: &Path) -> Result<QueueSpec, Refusal> {
-    QueueFile::new()
+    let spec = QueueFile::new()
         .read(file)
-        .map_err(|refused| refused.refusal().clone())
+        .map_err(|refused| refused.refusal().clone())?;
+    match imported(&spec) {
+        Some(refusal) => Err(refusal),
+        None => Ok(spec),
+    }
+}
+
+/// Item 164: the refusal of a queue file that was imported into the installation queue, or
+/// is being; the look after the queue file's own checks and before its folder is read.
+pub(crate) fn imported(spec: &QueueSpec) -> Option<Refusal> {
+    imported_queue(spec.file()).map(|imported| queue_file_imported_refusal(spec.file(), &imported))
+}
+
+/// Item 164: `refusal`, or the import's refusal when the file was imported meanwhile (the
+/// second look, of a step that refused because the import moved the folder).
+pub(crate) fn or_imported(spec: &QueueSpec, refusal: Refusal) -> Refusal {
+    imported(spec).unwrap_or(refusal)
 }
 
 /// Item 153: the queue file read as `read_queue` reads it, marked as the installation queue
@@ -225,35 +242,40 @@ pub fn answer_at(
         return Err(refusal);
     }
     let spec = read_queue_at(file, installation)?;
-    let store = AnswerFiles::new(&spec.folder());
-    if let Err(e) = store.answers() {
-        return Err(pending_answer_store_refusal_at(
-            spec.file(),
-            &e,
-            installation,
-        ));
-    }
-    // The clock is read before the view: a run that takes the item lock after the view
-    // records a `since` not older than this answer, so it spends a `retry`.
-    let at = SystemClock.now();
-    let view = queue_view(&spec);
-    let pending = pending_view(&spec, &view, &EvidenceFiles, program);
-    // Item 146: the read of a verdict, for the entry it answers, whatever the choice.
-    let pending = judged_view(pending, &view, id);
-    let answer = pending_answer(&pending, id, choice, at)?;
-    if let Err(e) = store.append(&answer) {
-        return Err(pending_answer_store_refusal_at(
-            spec.file(),
-            &e,
-            installation,
-        ));
-    }
-    let text = pending_answered_text(&answer);
-    Ok(Answered {
-        view: pending,
-        answer,
-        text,
-    })
+    // Item 164: a step that refuses after the first look because the import moved the
+    // folder, or the answers' lock that finds it imported, gives the import's refusal.
+    let answered = (|| -> Result<Answered, Refusal> {
+        let store = AnswerFiles::new(&spec.folder());
+        if let Err(e) = store.answers() {
+            return Err(pending_answer_store_refusal_at(
+                spec.file(),
+                &e,
+                installation,
+            ));
+        }
+        // The clock is read before the view: a run that takes the item lock after the view
+        // records a `since` not older than this answer, so it spends a `retry`.
+        let at = SystemClock.now();
+        let view = queue_view(&spec);
+        let pending = pending_view(&spec, &view, &EvidenceFiles, program);
+        // Item 146: the read of a verdict, for the entry it answers, whatever the choice.
+        let pending = judged_view(pending, &view, id);
+        let answer = pending_answer(&pending, id, choice, at)?;
+        if let Err(e) = store.append(&answer) {
+            return Err(pending_answer_store_refusal_at(
+                spec.file(),
+                &e,
+                installation,
+            ));
+        }
+        let text = pending_answered_text(&answer);
+        Ok(Answered {
+            view: pending,
+            answer,
+            text,
+        })
+    })();
+    answered.map_err(|refusal| or_imported(&spec, refusal))
 }
 
 /// `orq report <project> [<item>]` (items 019 and 041): reads the journal, then
@@ -443,65 +465,70 @@ pub fn answer_with_note_at(
     }
     let note = read_note(id, note)?;
     let spec = read_queue_at(file, installation)?;
-    let store = AnswerFiles::new(&spec.folder());
-    if let Err(e) = store.answers() {
-        return Err(pending_answer_store_refusal_at(
-            spec.file(),
-            &e,
-            installation,
-        ));
-    }
-    let at = SystemClock.now();
-    let view = queue_view(&spec);
-    let mut pending = judged_view(
-        pending_view(&spec, &view, &EvidenceFiles, program),
-        &view,
-        id,
-    );
-    let mut answer = pending_answer_with_note(&pending, id, choice, at, &note)?;
-    // Item 146: the check of the worktree and the second read are only for a `retry`.
-    let worktree = pending
-        .entries()
-        .iter()
-        .find(|entry| entry.id() == id)
-        .and_then(|entry| entry.worktree())
-        .map(Path::to_path_buf)
-        .filter(|_| !choice.is_verdict());
-    if let Some(worktree) = worktree {
-        // A read that fails (the folder is gone) takes the answer.
-        if let Ok(paths) = GitCli::new(&worktree).changed_paths()
-            && !paths.is_empty()
-        {
-            return Err(pending_checkout_dirty_refusal(id, &worktree, &paths));
+    // Item 164: a step that refuses after the first look because the import moved the
+    // folder, or the answers' lock that finds it imported, gives the import's refusal.
+    let answered = (|| -> Result<Answered, Refusal> {
+        let store = AnswerFiles::new(&spec.folder());
+        if let Err(e) = store.answers() {
+            return Err(pending_answer_store_refusal_at(
+                spec.file(),
+                &e,
+                installation,
+            ));
         }
-        // A run may have gone on during that read: the answer is made from a second read.
         let at = SystemClock.now();
         let view = queue_view(&spec);
-        pending = judged_view(
+        let mut pending = judged_view(
             pending_view(&spec, &view, &EvidenceFiles, program),
             &view,
             id,
         );
-        answer = pending_answer_with_note(&pending, id, choice, at, &note)?;
-    }
-    if let Err(e) = store.append(&answer) {
-        return Err(pending_answer_store_refusal_at(
-            spec.file(),
-            &e,
-            installation,
-        ));
-    }
-    // Item 147: a change names the PR and the head it is for.
-    let entry = pending.entries().iter().find(|entry| entry.id() == id);
-    let text = match entry {
-        Some(entry) if choice == PendingChoice::Change => pending_change_text(entry, &answer),
-        _ => pending_answered_text(&answer),
-    };
-    Ok(Answered {
-        view: pending,
-        answer,
-        text,
-    })
+        let mut answer = pending_answer_with_note(&pending, id, choice, at, &note)?;
+        // Item 146: the check of the worktree and the second read are only for a `retry`.
+        let worktree = pending
+            .entries()
+            .iter()
+            .find(|entry| entry.id() == id)
+            .and_then(|entry| entry.worktree())
+            .map(Path::to_path_buf)
+            .filter(|_| !choice.is_verdict());
+        if let Some(worktree) = worktree {
+            // A read that fails (the folder is gone) takes the answer.
+            if let Ok(paths) = GitCli::new(&worktree).changed_paths()
+                && !paths.is_empty()
+            {
+                return Err(pending_checkout_dirty_refusal(id, &worktree, &paths));
+            }
+            // A run may have gone on during that read: the answer is made from a second read.
+            let at = SystemClock.now();
+            let view = queue_view(&spec);
+            pending = judged_view(
+                pending_view(&spec, &view, &EvidenceFiles, program),
+                &view,
+                id,
+            );
+            answer = pending_answer_with_note(&pending, id, choice, at, &note)?;
+        }
+        if let Err(e) = store.append(&answer) {
+            return Err(pending_answer_store_refusal_at(
+                spec.file(),
+                &e,
+                installation,
+            ));
+        }
+        // Item 147: a change names the PR and the head it is for.
+        let entry = pending.entries().iter().find(|entry| entry.id() == id);
+        let text = match entry {
+            Some(entry) if choice == PendingChoice::Change => pending_change_text(entry, &answer),
+            _ => pending_answered_text(&answer),
+        };
+        Ok(Answered {
+            view: pending,
+            answer,
+            text,
+        })
+    })();
+    answered.map_err(|refusal| or_imported(&spec, refusal))
 }
 
 /// Item 145: the note on `input`, read up to one byte over the limit.

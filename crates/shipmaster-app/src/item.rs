@@ -500,10 +500,13 @@ pub fn ready(
     }
     let found = crate::find::ready_queue(rule, vars, cwd)?;
     let spec = crate::read::read_queue_at(&found.file, found.installation)?;
-    let file = spec.file().to_owned();
-    let shown_file = shown(&file);
-    let quoted_file = pending_shell_quote(&shown_file);
-    let named = in_file(&spec, project).ok_or_else(|| {
+    // Item 164: a check that refuses because the import moved the folder meanwhile (the
+    // item lock cannot be read) gives the import's refusal.
+    let ready = (|| -> Result<ItemReady, Refusal> {
+        let file = spec.file().to_owned();
+        let shown_file = shown(&file);
+        let quoted_file = pending_shell_quote(&shown_file);
+        let named = in_file(&spec, project).ok_or_else(|| {
         let names: Vec<&str> = spec.projects().iter().map(|p| p.name()).collect();
         Refusal::new(
             "shipmaster",
@@ -518,21 +521,21 @@ pub fn ready(
         .with_arg(refusal_arg::FILE, &shown_file)
         .with_arg(refusal_arg::PROJECT, project)
     })?;
-    // Choice 8: the check with the queue's item locks, before the edit lock.
-    let folder = named.path().unwrap_or(Path::new("")).to_owned();
-    let locks = ItemLockFiles::new(&spec.folder());
-    let checked = check_in(&folder, named, id, &shown(&folder), &locks)?;
-    let blocks = checked.mark().blocks();
-    if !blocks.is_empty() {
-        let codes: Vec<&str> = blocks.iter().map(|b| b.code()).collect();
-        let texts: Vec<&str> = blocks.iter().map(|b| b.text()).collect();
-        let codes = codes.join(", ");
-        let status = if spec.installation() {
-            "shipmaster status".to_owned()
-        } else {
-            format!("shipmaster status {quoted_file}")
-        };
-        return Err(Refusal::new(
+        // Choice 8: the check with the queue's item locks, before the edit lock.
+        let folder = named.path().unwrap_or(Path::new("")).to_owned();
+        let locks = ItemLockFiles::new(&spec.folder());
+        let checked = check_in(&folder, named, id, &shown(&folder), &locks)?;
+        let blocks = checked.mark().blocks();
+        if !blocks.is_empty() {
+            let codes: Vec<&str> = blocks.iter().map(|b| b.code()).collect();
+            let texts: Vec<&str> = blocks.iter().map(|b| b.text()).collect();
+            let codes = codes.join(", ");
+            let status = if spec.installation() {
+                "shipmaster status".to_owned()
+            } else {
+                format!("shipmaster status {quoted_file}")
+            };
+            return Err(Refusal::new(
             "shipmaster",
             &format!("item {id} of project {project} cannot be marked ready: {codes}"),
             &texts.join("; "),
@@ -546,9 +549,9 @@ pub fn ready(
         .with_arg(refusal_arg::PROJECT, project)
         .with_arg(refusal_arg::ITEM, id)
         .with_arg(refusal_arg::BLOCKED_BY, &codes));
-    }
-    let failed = |reason: String| {
-        Refusal::new(
+        }
+        let failed = |reason: String| {
+            Refusal::new(
             "shipmaster",
             &format!("shipmaster item ready cannot write queue file {shown_file}"),
             &reason,
@@ -556,34 +559,40 @@ pub fn ready(
         )
         .with_kind(RefusalCode::QueueWriteFailed)
         .with_arg(refusal_arg::FILE, &shown_file)
-    };
-    let in_memory =
-        |why: &str| failed(format!("the edited file failed the check in memory: {why}"));
-    // Choice 14: the edit lock, then the file read again under it.
-    let _guard = QueueEditLock::new(&spec.folder())
-        .hold(EDIT_WAIT)
-        .map_err(|e| failed(format!("queue lock failed: {}", tool_detail(e))))?;
-    let read = std::fs::read(&file).map_err(|e| failed(format!("reading it failed: {e}")))?;
-    let text = std::str::from_utf8(&read).map_err(|_| failed("it is not UTF-8 text".into()))?;
-    let reader = QueueFile::new();
-    let old = reader
-        .check_text(&file, text)
-        .map_err(|refused| refused.refusal().clone())?;
-    if in_file(&old, project).is_none() {
-        return Err(failed(format!("project {project} left the file meanwhile")));
-    }
-    let moved = move_to_now(text, project, id).map_err(|e| match e {
-        MoveError::NoNow => failed("it has no now list; add now = [] to its [queue] table".into()),
-        MoveError::Unchecked(why) => in_memory(&why),
-    })?;
-    if moved.from != Some(QueueList::Now) {
-        let new = reader
-            .check_text(&file, &moved.text)
-            .map_err(|refused| in_memory(refused.refusal().why()))?;
-        if lists(&new) != expected(&old, project, id) {
-            return Err(in_memory("the queue reader sees another change"));
+        };
+        let in_memory =
+            |why: &str| failed(format!("the edited file failed the check in memory: {why}"));
+        // Choice 14: the edit lock, then the file read again under it.
+        let _guard = QueueEditLock::new(&spec.folder())
+            .hold(EDIT_WAIT)
+            .map_err(|e| failed(format!("queue lock failed: {}", tool_detail(e))))?;
+        // Item 164: the second look, under the edit lock and before the file is read again.
+        if let Some(refusal) = crate::read::imported(&spec) {
+            return Err(refusal);
         }
-        replace_file(&file, &read, moved.text.as_bytes(), &mut || {}).map_err(|e| match e {
+        let read = std::fs::read(&file).map_err(|e| failed(format!("reading it failed: {e}")))?;
+        let text = std::str::from_utf8(&read).map_err(|_| failed("it is not UTF-8 text".into()))?;
+        let reader = QueueFile::new();
+        let old = reader
+            .check_text(&file, text)
+            .map_err(|refused| refused.refusal().clone())?;
+        if in_file(&old, project).is_none() {
+            return Err(failed(format!("project {project} left the file meanwhile")));
+        }
+        let moved = move_to_now(text, project, id).map_err(|e| match e {
+            MoveError::NoNow => {
+                failed("it has no now list; add now = [] to its [queue] table".into())
+            }
+            MoveError::Unchecked(why) => in_memory(&why),
+        })?;
+        if moved.from != Some(QueueList::Now) {
+            let new = reader
+                .check_text(&file, &moved.text)
+                .map_err(|refused| in_memory(refused.refusal().why()))?;
+            if lists(&new) != expected(&old, project, id) {
+                return Err(in_memory("the queue reader sees another change"));
+            }
+            replace_file(&file, &read, moved.text.as_bytes(), &mut || {}).map_err(|e| match e {
             ReplaceError::Changed => Refusal::new(
                 "shipmaster",
                 &format!("queue file {shown_file} changed while shipmaster item ready wrote it"),
@@ -594,18 +603,20 @@ pub fn ready(
             .with_arg(refusal_arg::FILE, &shown_file),
             ReplaceError::Failed(why) => failed(why),
         })?;
-    }
-    // Choice 13: a queue lock that cannot be probed counts as no queue (L8).
-    let queue_runs = QueueLockFile::new(&spec.folder()).probe().unwrap_or(false);
-    Ok(ItemReady {
-        file,
-        installation: spec.installation(),
-        project: project.to_owned(),
-        id: id.to_owned(),
-        from: moved.from,
-        position: moved.position,
-        queue_runs,
-    })
+        }
+        // Choice 13: a queue lock that cannot be probed counts as no queue (L8).
+        let queue_runs = QueueLockFile::new(&spec.folder()).probe().unwrap_or(false);
+        Ok(ItemReady {
+            file,
+            installation: spec.installation(),
+            project: project.to_owned(),
+            id: id.to_owned(),
+            from: moved.from,
+            position: moved.position,
+            queue_runs,
+        })
+    })();
+    ready.map_err(|refusal| crate::read::or_imported(&spec, refusal))
 }
 
 fn in_file<'a>(spec: &'a QueueSpec, project: &str) -> Option<&'a QueueProject> {

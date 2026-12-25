@@ -369,6 +369,8 @@ pub mod refusal_code {
     pub const QUEUE_WRITE_FAILED: &str = "queue_write_failed";
     pub const INSTALLATION_QUEUE_MISSING: &str = "installation_queue_missing";
     pub const PROJECT_IN_OTHER_QUEUE: &str = "project_in_other_queue";
+    /// Item 164: the queue file was imported into the installation queue, or is being.
+    pub const QUEUE_FILE_IMPORTED: &str = "queue_file_imported";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
@@ -413,6 +415,8 @@ pub enum RefusalCode {
     InstallationQueueMissing,
     /// Item 163.
     ProjectInOtherQueue,
+    /// Item 164.
+    QueueFileImported,
 }
 impl RefusalCode {
     /// Every code, in the order of `refusal_code`'s constants.
@@ -453,6 +457,7 @@ impl RefusalCode {
         Self::QueueWriteFailed,
         Self::InstallationQueueMissing,
         Self::ProjectInOtherQueue,
+        Self::QueueFileImported,
     ];
     /// The code's name: the `refusal_code` constant of the same name.
     pub fn as_str(self) -> &'static str {
@@ -493,6 +498,7 @@ impl RefusalCode {
             Self::QueueWriteFailed => refusal_code::QUEUE_WRITE_FAILED,
             Self::InstallationQueueMissing => refusal_code::INSTALLATION_QUEUE_MISSING,
             Self::ProjectInOtherQueue => refusal_code::PROJECT_IN_OTHER_QUEUE,
+            Self::QueueFileImported => refusal_code::QUEUE_FILE_IMPORTED,
         }
     }
     /// The code named exactly `name`; `None` for any other text, `usage` included.
@@ -521,6 +527,8 @@ pub mod refusal_arg {
     pub const FILES: &str = "files";
     /// Item 154: the codes of the blocks that keep an item from being ready.
     pub const BLOCKED_BY: &str = "blocked_by";
+    /// Item 164: the installation's queue file an imported queue file moved to.
+    pub const IMPORTED_TO: &str = "imported_to";
 }
 pub const ERROR_SCHEMA: &str = "shipmaster-error";
 pub const ERROR_VERSION: u32 = 1;
@@ -3178,3 +3186,7 @@ pub use item_ready::*;
 // Item 163: one queue per project.
 pub mod project_lock;
 pub use project_lock::*;
+
+// Item 164: an imported queue file is refused.
+mod imported_queue;
+pub use imported_queue::*;

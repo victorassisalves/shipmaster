@@ -1179,6 +1179,8 @@ fn take_queue_lock(spec: &QueueSpec, ports: &QueuePorts<'_>) -> Result<LockTaken
                     ));
                 }
             }
+            // Item 164: a refusal of the port (an imported file) ends the queue as it is.
+            Err(ToolError::Refused(refusal)) => return Err(refusal),
             Err(e) => {
                 return Err(Refusal::new(
                     "shipmaster",

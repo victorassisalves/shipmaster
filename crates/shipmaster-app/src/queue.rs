@@ -63,6 +63,9 @@ fn checks(file: &Path, installation: bool) -> Result<PreparedQueue, Refusal> {
     let spec = source
         .read(file)
         .map_err(|refused| refused.refusal().clone())?;
+    if let Some(refusal) = crate::read::imported(&spec) {
+        return Err(refusal);
+    }
     let spec = if installation {
         spec.at_installation()
     } else {

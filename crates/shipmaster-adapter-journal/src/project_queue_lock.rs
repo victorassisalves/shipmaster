@@ -83,8 +83,12 @@ fn name(file: &Path) -> String {
     file.to_string_lossy().into_owned()
 }
 
-/// Whether an item lock of `project` in the folder of `file` is held (choice 5).
+/// Whether an item lock of `project` in the folder of `file` is held (choice 5). Item 164: a
+/// file with a tombstone has no children; its import found every item lock free.
 fn children_hold(file: &str, project: &str) -> Result<bool, ToolError> {
+    if crate::imported::tombstone(Path::new(file)).is_some() {
+        return Ok(false);
+    }
     let mut folder = PathBuf::from(file).into_os_string();
     folder.push(".orq");
     let held = ItemLockFiles::new(Path::new(&folder)).held_items()?;
