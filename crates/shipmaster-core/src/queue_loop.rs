@@ -400,8 +400,9 @@ struct Run<'p, 'o> {
     waits: Vec<((String, String), String)>,
     /// Item 070: the ids whose notice this process tried, sent or failed.
     notified: Vec<String>,
-    /// Item 163: the project locks this queue holds, by the project's name in the file.
-    project_guards: Vec<(String, QueueLockGuard)>,
+    /// Item 163: the project locks this queue holds, by the project's name in the file and
+    /// the folder it named when taken, so a project whose path changes takes its new lock.
+    project_guards: Vec<(String, Option<PathBuf>, QueueLockGuard)>,
     /// Item 163: the projects whose take at this plan gave another queue.
     other_queues: Vec<(String, crate::OtherQueue)>,
     /// Item 163: whether a take at this plan failed.
@@ -477,28 +478,37 @@ impl Run<'_, '_> {
         )
     }
 
-    /// Item 163, step 0: lets go of each project the file no longer names, then takes the
-    /// lock of each project it names that this queue does not hold.
+    /// Item 163, step 0: lets go of each project the file no longer names (by its name and
+    /// its folder), then takes the lock of each project it names that this queue does not hold.
     fn take_projects(&mut self) {
         let Some(locks) = self.ports.project_locks else {
             return;
         };
-        let names: Vec<String> = self
-            .spec
-            .projects()
-            .iter()
-            .map(|p| p.name().to_string())
-            .collect();
-        self.project_guards.retain(|(p, _)| names.contains(p));
+        let named = |name: &str, path: Option<&Path>, projects: &[QueueProject]| {
+            projects
+                .iter()
+                .any(|p| p.name() == name && p.path() == path)
+        };
+        let projects = self.spec.projects().to_vec();
+        self.project_guards
+            .retain(|(p, path, _)| named(p, path.as_deref(), &projects));
         self.other_queues.clear();
         let mut notices = Vec::new();
-        for project in self.spec.projects().to_vec() {
-            if self.project_guards.iter().any(|(p, _)| p == project.name()) {
+        for project in projects {
+            if self
+                .project_guards
+                .iter()
+                .any(|(p, path, _)| p == project.name() && path.as_deref() == project.path())
+            {
                 continue;
             }
             match locks.take(&project, &self.file, self.ports.wall.now()) {
                 Ok(crate::ProjectLockTake::Taken(guard)) => {
-                    self.project_guards.push((project.name().into(), guard));
+                    self.project_guards.push((
+                        project.name().into(),
+                        project.path().map(Path::to_path_buf),
+                        guard,
+                    ));
                 }
                 Ok(crate::ProjectLockTake::Other(other)) => {
                     self.other_queues.push((project.name().into(), other));
