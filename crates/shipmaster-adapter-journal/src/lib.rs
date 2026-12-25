@@ -1331,3 +1331,8 @@ impl shipmaster_core::ClosedRows for JournalFiles {
 
 mod project_queue_lock;
 pub use project_queue_lock::*;
+
+/// Item 164: RED interface stub.
+pub fn imported_queue(_file: &Path) -> Option<shipmaster_core::ImportedQueue> {
+    None
+}

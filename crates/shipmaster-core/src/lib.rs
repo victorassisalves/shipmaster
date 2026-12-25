@@ -322,6 +322,7 @@ impl ProjectStatus {
 /// Item 082: the codes a `Refusal` carries, one per kind; snake_case ASCII, never renamed,
 /// and a case that prints one keeps it.
 pub mod refusal_code {
+    pub const QUEUE_FILE_IMPORTED: &str = "queue_file_imported";
     pub const REFUSED: &str = "refused";
     pub const ARGUMENT_NOT_UTF8: &str = "argument_not_utf8";
     pub const QUEUE_FILE_MISSING: &str = "queue_file_missing";
@@ -508,6 +509,7 @@ impl std::fmt::Display for RefusalCode {
 
 /// Item 082: the keys of a refusal's `args`; a key's meaning never changes.
 pub mod refusal_arg {
+    pub const IMPORTED_TO: &str = "imported_to";
     pub const PATH: &str = "path";
     /// Item 117: a project's name in the queue file.
     pub const PROJECT: &str = "project";
@@ -3178,3 +3180,6 @@ pub use item_ready::*;
 // Item 163: one queue per project.
 pub mod project_lock;
 pub use project_lock::*;
+
+mod imported_queue;
+pub use imported_queue::*;
