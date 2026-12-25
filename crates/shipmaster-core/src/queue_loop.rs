@@ -279,6 +279,9 @@ pub struct QueuePorts<'a> {
     wait_lines: bool,
 }
 impl<'a> QueuePorts<'a> {
+    pub fn with_project_locks(self, _locks: &'a dyn crate::ProjectQueueLock) -> Self {
+        self
+    }
     /// Item 070: the queue sends a `pending` notice through it for each new wait.
     pub fn with_notifier(mut self, notifier: &'a dyn crate::Notifier) -> Self {
         self.notifier = Some(notifier);

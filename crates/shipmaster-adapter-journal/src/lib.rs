@@ -1328,3 +1328,6 @@ impl shipmaster_core::ClosedRows for JournalFiles {
         Ok(shipmaster_core::ClosedAppend::Written(answers))
     }
 }
+
+mod project_queue_lock;
+pub use project_queue_lock::*;

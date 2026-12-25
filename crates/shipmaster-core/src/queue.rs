@@ -265,6 +265,9 @@ pub struct ProjectFacts {
     items: Vec<ItemFacts>,
 }
 impl ProjectFacts {
+    pub fn with_other_queue(self, _other: crate::OtherQueue) -> Self {
+        self
+    }
     pub fn new(project: &str) -> Self {
         Self {
             project: project.into(),
@@ -344,6 +347,7 @@ impl StartedHere {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum WaitReason {
+    OtherQueue(crate::OtherQueue),
     UnknownProject,
     NoFacts,
     NotInNow,

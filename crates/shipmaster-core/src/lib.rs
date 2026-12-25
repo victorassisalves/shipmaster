@@ -368,6 +368,7 @@ pub mod refusal_code {
     pub const QUEUE_FILE_CHANGED: &str = "queue_file_changed";
     pub const QUEUE_WRITE_FAILED: &str = "queue_write_failed";
     pub const INSTALLATION_QUEUE_MISSING: &str = "installation_queue_missing";
+    pub const PROJECT_IN_OTHER_QUEUE: &str = "project_in_other_queue";
     /// The usage document's code (choice 7); no `Refusal` carries it.
     pub const USAGE: &str = "usage";
 }
@@ -3169,3 +3170,7 @@ mod item_new;
 pub use item_new::*;
 mod item_ready;
 pub use item_ready::*;
+
+// Item 163: RED interfaces.
+pub mod project_lock;
+pub use project_lock::*;

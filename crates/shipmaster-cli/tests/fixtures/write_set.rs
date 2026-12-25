@@ -252,6 +252,7 @@ pub fn before(cmd: &Command, root: &Path, harness: &[&str]) -> Snap {
                 allowed.push(git.join("worktrees").join(prefix).join("**"));
             }
             if lane == Lane::Queue {
+                allowed.push(git.join("orq/queue-project.lock"));
                 allowed.push(git.join("refs/remotes/origin/main"));
                 allowed.push(git.join("logs/refs/remotes/origin/main"));
             }

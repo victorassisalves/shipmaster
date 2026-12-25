@@ -1439,6 +1439,7 @@ fn running_text(item: Option<&ItemStatus>) -> String {
 /// project's path and base (item 031). The match is exhaustive: a new variant adds its arm.
 pub fn wait_reason_text(reason: &WaitReason) -> Option<String> {
     Some(match reason {
+        WaitReason::OtherQueue(_) => "not built yet".into(),
         WaitReason::NoFacts => "waits: no facts".into(),
         WaitReason::OverallLimit { used, allowed } => {
             format!("waits: overall limit, {used} of {allowed} in progress")
@@ -1523,6 +1524,9 @@ fn status_entry(
                 area: Some(area.clone()),
                 ..StatusEntry::waits(entry, "area_held", shared_wait_text(reason))
             },
+            WaitReason::OtherQueue(_) => {
+                StatusEntry::waits(entry, "other_queue", "not built yet".into())
+            }
             WaitReason::NoFacts => StatusEntry::waits(entry, "no_facts", shared_wait_text(reason)),
             WaitReason::OverallLimit { .. } => {
                 StatusEntry::waits(entry, "overall_limit", shared_wait_text(reason))
