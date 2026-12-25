@@ -263,9 +263,13 @@ pub struct ProjectFacts {
     project: String,
     stale_base: bool,
     items: Vec<ItemFacts>,
+    /// Item 163: another queue file's queue plans this project.
+    other_queue: Option<crate::OtherQueue>,
 }
 impl ProjectFacts {
-    pub fn with_other_queue(self, _other: crate::OtherQueue) -> Self {
+    /// Item 163: another queue file's queue plans this project; its Now entries wait.
+    pub fn with_other_queue(mut self, other: crate::OtherQueue) -> Self {
+        self.other_queue = Some(other);
         self
     }
     pub fn new(project: &str) -> Self {
@@ -273,6 +277,7 @@ impl ProjectFacts {
             project: project.into(),
             stale_base: false,
             items: Vec::new(),
+            other_queue: None,
         }
     }
     pub fn project(&self) -> &str {
@@ -456,6 +461,7 @@ fn merge_item(into: &mut ItemFacts, other: &ItemFacts) {
 
 struct MergedProject {
     stale_base: bool,
+    other_queue: Option<crate::OtherQueue>,
     items: BTreeMap<String, ItemFacts>,
 }
 
@@ -466,9 +472,13 @@ fn merge_facts(facts: &[ProjectFacts]) -> BTreeMap<String, MergedProject> {
             .entry(project.project.clone())
             .or_insert_with(|| MergedProject {
                 stale_base: false,
+                other_queue: None,
                 items: BTreeMap::new(),
             });
         entry.stale_base |= project.stale_base;
+        if entry.other_queue.is_none() {
+            entry.other_queue = project.other_queue.clone();
+        }
         for item in &project.items {
             match entry.items.get_mut(&item.id) {
                 Some(existing) => merge_item(existing, item),
@@ -751,6 +761,10 @@ fn decide(
         QueueList::Now => {}
         QueueList::Unlisted => return EntryState::Waits(WaitReason::NotListed),
         QueueList::Next | QueueList::Later => return EntryState::Waits(WaitReason::NotInNow),
+    }
+    // 9a. Item 163: another queue file's queue plans the project.
+    if let Some(other) = &project.other_queue {
+        return EntryState::Waits(WaitReason::OtherQueue(other.clone()));
     }
     // 10. Started already; with a `retry`, only a start older than the answer is passed.
     if started_here.iter().any(|here| {

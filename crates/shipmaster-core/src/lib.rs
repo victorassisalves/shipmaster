@@ -411,6 +411,8 @@ pub enum RefusalCode {
     QueueFileChanged,
     QueueWriteFailed,
     InstallationQueueMissing,
+    /// Item 163.
+    ProjectInOtherQueue,
 }
 impl RefusalCode {
     /// Every code, in the order of `refusal_code`'s constants.
@@ -450,6 +452,7 @@ impl RefusalCode {
         Self::QueueFileChanged,
         Self::QueueWriteFailed,
         Self::InstallationQueueMissing,
+        Self::ProjectInOtherQueue,
     ];
     /// The code's name: the `refusal_code` constant of the same name.
     pub fn as_str(self) -> &'static str {
@@ -489,6 +492,7 @@ impl RefusalCode {
             Self::QueueFileChanged => refusal_code::QUEUE_FILE_CHANGED,
             Self::QueueWriteFailed => refusal_code::QUEUE_WRITE_FAILED,
             Self::InstallationQueueMissing => refusal_code::INSTALLATION_QUEUE_MISSING,
+            Self::ProjectInOtherQueue => refusal_code::PROJECT_IN_OTHER_QUEUE,
         }
     }
     /// The code named exactly `name`; `None` for any other text, `usage` included.
@@ -3171,6 +3175,6 @@ pub use item_new::*;
 mod item_ready;
 pub use item_ready::*;
 
-// Item 163: RED interfaces.
+// Item 163: one queue per project.
 pub mod project_lock;
 pub use project_lock::*;

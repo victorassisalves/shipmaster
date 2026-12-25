@@ -8,7 +8,7 @@ use shipmaster_adapter_agent::AgentCli;
 use shipmaster_adapter_git::GitCli;
 use shipmaster_adapter_item_files::{ItemFiles, QueueFile};
 use shipmaster_adapter_journal::{
-    AnswerFiles, ItemLockFiles, JournalFiles, SlotFiles, SystemClock,
+    AnswerFiles, ItemLockFiles, JournalFiles, ProjectQueueFiles, SlotFiles, SystemClock,
 };
 use shipmaster_adapter_shipcraft::ShipcraftCli;
 use shipmaster_core::{
@@ -390,7 +390,8 @@ fn gather_projects_with(
                 &ids,
                 &StatusPorts::new(&git, &journal, &journal, &item_locks, &items)
                     .with_base_read(&git)
-                    .with_answers(answers),
+                    .with_answers(answers)
+                    .with_queue_read(&ProjectQueueFiles, spec.file()),
             )
         })
         .collect();

@@ -277,9 +277,12 @@ pub struct QueuePorts<'a> {
     stop: Option<&'a dyn QueueStop>,
     notifier: Option<&'a dyn crate::Notifier>,
     wait_lines: bool,
+    project_locks: Option<&'a dyn crate::ProjectQueueLock>,
 }
 impl<'a> QueuePorts<'a> {
-    pub fn with_project_locks(self, _locks: &'a dyn crate::ProjectQueueLock) -> Self {
+    /// Item 163: the queue holds each project's queue lock while its file names it.
+    pub fn with_project_locks(mut self, locks: &'a dyn crate::ProjectQueueLock) -> Self {
+        self.project_locks = Some(locks);
         self
     }
     /// Item 070: the queue sends a `pending` notice through it for each new wait.
@@ -317,6 +320,7 @@ impl<'a> QueuePorts<'a> {
             stop: None,
             notifier: None,
             wait_lines: false,
+            project_locks: None,
         }
     }
     pub fn with_stop(mut self, stop: &'a dyn QueueStop) -> Self {
@@ -396,6 +400,13 @@ struct Run<'p, 'o> {
     waits: Vec<((String, String), String)>,
     /// Item 070: the ids whose notice this process tried, sent or failed.
     notified: Vec<String>,
+    /// Item 163: the project locks this queue holds, by the project's name in the file.
+    project_guards: Vec<(String, QueueLockGuard)>,
+    /// Item 163: the projects whose take at this plan gave another queue.
+    other_queues: Vec<(String, crate::OtherQueue)>,
+    /// Item 163: whether a take at this plan failed.
+    takes_work: bool,
+    lock_notices: Vec<String>,
 }
 
 impl Run<'_, '_> {
@@ -466,9 +477,73 @@ impl Run<'_, '_> {
         )
     }
 
+    /// Item 163, step 0: lets go of each project the file no longer names, then takes the
+    /// lock of each project it names that this queue does not hold.
+    fn take_projects(&mut self) {
+        let Some(locks) = self.ports.project_locks else {
+            return;
+        };
+        let names: Vec<String> = self
+            .spec
+            .projects()
+            .iter()
+            .map(|p| p.name().to_string())
+            .collect();
+        self.project_guards.retain(|(p, _)| names.contains(p));
+        self.other_queues.clear();
+        let mut notices = Vec::new();
+        for project in self.spec.projects().to_vec() {
+            if self.project_guards.iter().any(|(p, _)| p == project.name()) {
+                continue;
+            }
+            match locks.take(&project, &self.file, self.ports.wall.now()) {
+                Ok(crate::ProjectLockTake::Taken(guard)) => {
+                    self.project_guards.push((project.name().into(), guard));
+                }
+                Ok(crate::ProjectLockTake::Other(other)) => {
+                    self.other_queues.push((project.name().into(), other));
+                }
+                Ok(_) => {}
+                Err(e) => notices.push(format!(
+                    "shipmaster queue: project {} cannot be read: its queue lock cannot be taken: {}; nothing fresh starts while it cannot",
+                    project.name(),
+                    crate::status::tool(&e)
+                )),
+            }
+        }
+        self.takes_work = notices.is_empty();
+        if self.takes_work {
+            self.lock_notices.clear();
+        }
+        for text in notices {
+            if !self.lock_notices.contains(&text) {
+                self.line(&text);
+                self.lock_notices.push(text);
+            }
+        }
+    }
+
+    /// Item 163: the gathered facts with this plan's takes applied.
+    fn facts(&self, read: &QueueFactsRead) -> Vec<ProjectFacts> {
+        read.facts()
+            .iter()
+            .map(
+                |facts| match self.other_queues.iter().find(|(p, _)| p == facts.project()) {
+                    Some((_, other)) => facts.clone().with_other_queue(other.clone()),
+                    None => facts.clone(),
+                },
+            )
+            .collect()
+    }
+
     /// Step 2's plan: list, gather, plan, start. `Err(signal)` when a check saw a stop.
     fn plan(&mut self) -> Result<(), i32> {
         let ports = self.ports;
+        // 0. Item 163: the project locks.
+        self.take_projects();
+        if let Some(signal) = self.check() {
+            return Err(signal);
+        }
         // 1. The held item locks.
         let listed = ports.held.held_items();
         if let Some(signal) = self.check() {
@@ -498,7 +573,7 @@ impl Run<'_, '_> {
         if let Some(signal) = self.check() {
             return Err(signal);
         }
-        self.gather_works = read.problems().is_empty();
+        self.gather_works = read.problems().is_empty() && self.takes_work;
         if self.gather_works {
             self.problem_notices.clear();
         }
@@ -517,11 +592,12 @@ impl Run<'_, '_> {
             .iter()
             .map(|s| StartedHere::new(s.start.clone(), s.alive).with_at(s.at))
             .collect();
-        let unread = read.unread() || !self.listing_works;
+        let unread = read.unread() || !self.listing_works || !self.takes_work;
+        let facts = self.facts(&read);
         let mut plan = plan_queue_failing_closed(
             self.spec.entries(),
             self.spec.projects(),
-            read.facts(),
+            &facts,
             &self.spec.limits(),
             &started_here,
             unread,
@@ -531,7 +607,7 @@ impl Run<'_, '_> {
             && self.stopping.is_none()
         {
             self.base_lines(&read, &plan);
-            plan = self.base_gate(fetch, &read, plan, &started_here, unread)?;
+            plan = self.base_gate(fetch, &read, &facts, plan, &started_here, unread)?;
         }
         // 4. The starts.
         self.started_in_plan = false;
@@ -683,6 +759,7 @@ impl Run<'_, '_> {
                     | WaitReason::NoFacts
                     | WaitReason::UnknownProject
                     | WaitReason::Card { .. }
+                    | WaitReason::OtherQueue(_)
             ) {
                 continue;
             }
@@ -780,6 +857,7 @@ impl Run<'_, '_> {
         &mut self,
         fetch: &dyn BaseFetch,
         read: &QueueFactsRead,
+        gathered: &[ProjectFacts],
         mut plan: QueuePlan,
         started_here: &[StartedHere],
         unread: bool,
@@ -868,7 +946,7 @@ impl Run<'_, '_> {
             if !added {
                 break;
             }
-            let mut facts = read.facts().to_vec();
+            let mut facts = gathered.to_vec();
             facts.extend(
                 stale
                     .iter()
@@ -1140,6 +1218,10 @@ pub fn queue_loop(
         kept: Vec::new(),
         waits: Vec::new(),
         notified: Vec::new(),
+        project_guards: Vec::new(),
+        other_queues: Vec::new(),
+        takes_work: true,
+        lock_notices: Vec::new(),
     };
     if let Err(signal) = run.plan() {
         return Ok(run.halt(signal));

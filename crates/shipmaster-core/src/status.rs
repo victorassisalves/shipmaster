@@ -144,6 +144,8 @@ pub struct StatusPorts<'a> {
     base_read: Option<&'a dyn crate::BaseRead>,
     /// Item 069: the queue file's answers, in file order.
     answers: Option<&'a [PendingAnswer]>,
+    /// Item 163: the project's queue lock, read for the queue file given.
+    queue_read: Option<(&'a dyn crate::ProjectQueueRead, &'a Path)>,
 }
 impl<'a> StatusPorts<'a> {
     pub fn new(
@@ -161,7 +163,17 @@ impl<'a> StatusPorts<'a> {
             items,
             base_read: None,
             answers: None,
+            queue_read: None,
         }
+    }
+    /// Item 163: reads each project's queue lock for `file`, the queue file's canonical path.
+    pub fn with_queue_read(
+        mut self,
+        read: &'a dyn crate::ProjectQueueRead,
+        file: &'a Path,
+    ) -> Self {
+        self.queue_read = Some((read, file));
+        self
     }
     pub fn with_base_read(mut self, read: &'a dyn crate::BaseRead) -> Self {
         self.base_read = Some(read);
@@ -374,6 +386,8 @@ pub struct ProjectView {
     /// A project the queue file does not name, gathered from its held item locks (item 064).
     unlisted: bool,
     key: String,
+    /// Item 163: another queue file's queue plans it.
+    other_queue: Option<crate::OtherQueue>,
 }
 impl ProjectView {
     /// Item 119: the project's `QueueProject::key()`; for a project the queue file does
@@ -422,6 +436,10 @@ impl ProjectView {
             .fold(ProjectFacts::new(&self.name), |facts, item| {
                 facts.with_item(item.facts())
             });
+        let facts = match &self.other_queue {
+            Some(other) => facts.with_other_queue(other.clone()),
+            None => facts,
+        };
         if self.base_stale() {
             Some(facts.with_stale_base())
         } else {
@@ -501,6 +519,7 @@ fn probe_lock(item: &mut ItemStatus, locks: &dyn ItemLocks, project: &str) {
 struct Read {
     items: Vec<ItemStatus>,
     main_branch: Option<String>,
+    other_queue: Option<crate::OtherQueue>,
 }
 
 /// Steps 1 to 11; `Err` is the project's problem.
@@ -534,6 +553,13 @@ fn read_project(
     // 5.
     let git_dir = git.git_dir().map_err(|e| tool(&e))?;
     let common_dir = git.common_dir().map_err(|e| tool(&e))?;
+    // 5a. Item 163: the project's queue lock.
+    let other_queue = match ports.queue_read {
+        Some((read, file)) => read
+            .other_queue(&common_dir, file)
+            .map_err(|e| format!("its queue lock cannot be read: {}", tool(&e)))?,
+        None => None,
+    };
     // 6.
     let journal = match ports.journal.read(&common_dir) {
         Ok(None) => JournalRead::new("", Vec::new(), Vec::new()),
@@ -701,7 +727,11 @@ fn read_project(
             item
         })
         .collect();
-    Ok(Read { items, main_branch })
+    Ok(Read {
+        items,
+        main_branch,
+        other_queue,
+    })
 }
 
 /// Reads one project's facts without writing (item 028).
@@ -722,10 +752,12 @@ pub fn gather_project(
         card_gate: project.card_gate(),
         unlisted: false,
         key: project.key().into(),
+        other_queue: None,
     };
     match read_project(project, ids, ports) {
         Ok(read) => {
             view.items = read.items;
+            view.other_queue = read.other_queue;
             for item in &mut view.items {
                 item.card_gate = project.card_gate();
                 if let Some(answers) = ports.answers {
@@ -812,6 +844,7 @@ pub fn gather_unlisted(name: &str, ids: &[&str], locks: &dyn ItemLocks) -> Proje
         card_gate: false,
         unlisted: true,
         key: crate::queue::default_key(name),
+        other_queue: None,
     }
 }
 
@@ -1439,7 +1472,10 @@ fn running_text(item: Option<&ItemStatus>) -> String {
 /// project's path and base (item 031). The match is exhaustive: a new variant adds its arm.
 pub fn wait_reason_text(reason: &WaitReason) -> Option<String> {
     Some(match reason {
-        WaitReason::OtherQueue(_) => "not built yet".into(),
+        WaitReason::OtherQueue(other) => format!(
+            "waits: another shipmaster queue runs this project: {}",
+            other.text()
+        ),
         WaitReason::NoFacts => "waits: no facts".into(),
         WaitReason::OverallLimit { used, allowed } => {
             format!("waits: overall limit, {used} of {allowed} in progress")
@@ -1525,7 +1561,7 @@ fn status_entry(
                 ..StatusEntry::waits(entry, "area_held", shared_wait_text(reason))
             },
             WaitReason::OtherQueue(_) => {
-                StatusEntry::waits(entry, "other_queue", "not built yet".into())
+                StatusEntry::waits(entry, "other_queue", shared_wait_text(reason))
             }
             WaitReason::NoFacts => StatusEntry::waits(entry, "no_facts", shared_wait_text(reason)),
             WaitReason::OverallLimit { .. } => {
