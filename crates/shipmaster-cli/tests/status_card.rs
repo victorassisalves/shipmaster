@@ -308,7 +308,7 @@ impl Running {
 impl Drop for Running {
     fn drop(&mut self) {
         if self.child.try_wait().is_ok_and(|status| status.is_none()) {
-            kill_if_group(self.child.id());
+            kill_group(self.child.id(), "KILL");
         }
         for l in self
             .lines()
