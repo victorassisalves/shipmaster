@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.53.0](https://github.com/victorassisalves/shipmaster/compare/shipmaster-v0.52.0...shipmaster-v0.53.0) (2026-12-25)
+
+
+### Features
+
+* item 161, A person runs the installation queue without a path ([#257](https://github.com/victorassisalves/shipmaster/issues/257)) ([79a71f4](https://github.com/victorassisalves/shipmaster/commit/79a71f46526668d4a6273cefe861bae0a8365502))
+* item 162, Tests cap how long Shipmaster sleeps between reads ([#262](https://github.com/victorassisalves/shipmaster/issues/262)) ([407ec9e](https://github.com/victorassisalves/shipmaster/commit/407ec9e4164de3bafd64e67461498bfea2f28b43))
+* item 163, One queue per project ([#264](https://github.com/victorassisalves/shipmaster/issues/264)) ([708552d](https://github.com/victorassisalves/shipmaster/commit/708552d1acc3485e2bf3b4e96d8a38694971f84f))
+
 ## [0.52.0](https://github.com/victorassisalves/shipmaster/compare/shipmaster-v0.51.0...shipmaster-v0.52.0) (2026-12-23)
 
 
