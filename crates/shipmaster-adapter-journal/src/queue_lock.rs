@@ -260,10 +260,20 @@ impl QueueLock for QueueLockFile {
                 folder.display()
             )));
         }
-        let (file, path) = open_lock(folder, "queue.lock")?;
+        // Item 164: an import that began since the command's first look ends the take; the
+        // lock is let go and its text stays as it was.
+        let imported = || crate::imported_folder(folder);
+        let (file, path) = open_lock(folder, "queue.lock").map_err(|e| imported().unwrap_or(e))?;
         let shown = path.display();
         let cannot_take = |e: std::io::Error| failed(format!("cannot take {shown}: {e}"));
-        match file.try_lock() {
+        let taken = file.try_lock();
+        if let Some(refused) = imported() {
+            if taken.is_ok() {
+                let _ = file.unlock();
+            }
+            return Err(refused);
+        }
+        match taken {
             Ok(()) => {}
             Err(TryLockError::WouldBlock) => {
                 // Item 143: a reader alone holds a shared lock; it is not the queue the old

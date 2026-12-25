@@ -2,13 +2,13 @@
 //! entry point (ADR-012, item 093): the `ORQ_SESSION` refusals, `--draft`, `--queue` and
 //! `--notify`'s checks, the discovery card gate and the item lock of a `--queue` run.
 use shipmaster_adapter_git::GitCli;
-use shipmaster_adapter_item_files::{ItemFiles, QueueFile};
+use shipmaster_adapter_item_files::ItemFiles;
 use shipmaster_adapter_journal::{ItemLockFiles, ProjectQueueLockFile, SystemClock};
 use shipmaster_adapter_notify::CommandNotifier;
 use shipmaster_adapter_shipcraft::ShipcraftCli;
 use shipmaster_core::{
-    Areas, ItemLockGuard, ItemSource, QueueSource, QueueSpec, Refusal, VcsDirs,
-    project_in_other_queue_refusal, take_item_lock_now,
+    Areas, ItemLockGuard, ItemSource, QueueSpec, Refusal, VcsDirs, project_in_other_queue_refusal,
+    take_item_lock_now,
 };
 use std::path::Path;
 
@@ -125,7 +125,15 @@ pub fn run_checks(request: &RunRequest<'_>, env: &Environment) -> Result<RunChec
     // Item 027: right after those checks, a `--queue` run takes its item lock.
     let item_lock = match &checked {
         Some((spec, name, canonical)) => {
-            Some(item_lock(spec, name, canonical, project, item, worktree)?)
+            // Item 164: the second look, after the item lock and before the first slot,
+            // session or branch; the lock is let go with its guard.
+            let lock = item_lock(spec, name, canonical, project, item, worktree)
+                .map_err(|refusal| crate::read::or_imported(spec, refusal))?;
+            if let Some(refusal) = crate::read::imported(spec) {
+                drop(lock);
+                return Err(refusal);
+            }
+            Some(lock)
         }
         None => None,
     };
@@ -219,77 +227,83 @@ fn queue_refusal(
     file: &str,
 ) -> Result<(QueueSpec, String, std::path::PathBuf), Refusal> {
     let show = |path: &Path| path.display().to_string().escape_debug().to_string();
-    let spec = QueueFile::new()
-        .read(Path::new(file))
-        .map_err(|refused| refused.refusal().clone())?;
-    let f = show(spec.file());
-    let shown = project.escape_debug().to_string();
-    let canonical =
-        std::fs::canonicalize(project).unwrap_or_else(|_| std::path::PathBuf::from(project));
-    let c = show(&canonical);
-    let listed = spec
-        .projects()
-        .iter()
-        .find(|listed| listed.path() == Some(canonical.as_path()))
-        .map(|listed| listed.name().to_owned());
-    let Some(name) = listed else {
-        return Err(Refusal::new(
-            "shipmaster",
-            &format!("project {shown} is not listed in queue file {f}"),
-            &format!(
-                "shipmaster run --queue takes its slots for a project of the queue file, and no project in {f} has the path {c}"
-            ),
-            &format!("add the project to [projects] in {f}, or run shipmaster run without --queue"),
-        ));
-    };
-    if canonical.to_string_lossy().chars().any(char::is_control) {
-        return Err(Refusal::new(
-            "shipmaster",
-            &format!("project {shown} cannot take slots"),
-            &format!("its path {c} holds a control character, which a slot file cannot record"),
-            "move the project to a path without control characters, or run shipmaster run without --queue",
-        ));
-    }
-    // Item 163: another file's queue plans the project; probed before the folder is made.
-    // A free lock, a text shipmaster did not write and a lock that cannot be read go on.
-    if let Ok(common_dir) = GitCli::new(&canonical).common_dir() {
-        let lock = ProjectQueueLockFile::new(&common_dir);
-        if let Ok(Some(other)) = lock.held_by_other(spec.file())
-            && other.pid().is_some()
-        {
-            return Err(project_in_other_queue_refusal(
-                &name,
-                spec.file(),
-                &other,
-                &lock.path(),
+    let spec = crate::read::read_queue(Path::new(file))?;
+    // Item 164: a check that refuses because the import moved the folder meanwhile gives
+    // the import's refusal.
+    let checked = (|| -> Result<(String, std::path::PathBuf), Refusal> {
+        let f = show(spec.file());
+        let shown = project.escape_debug().to_string();
+        let canonical =
+            std::fs::canonicalize(project).unwrap_or_else(|_| std::path::PathBuf::from(project));
+        let c = show(&canonical);
+        let listed = spec
+            .projects()
+            .iter()
+            .find(|listed| listed.path() == Some(canonical.as_path()))
+            .map(|listed| listed.name().to_owned());
+        let Some(name) = listed else {
+            return Err(Refusal::new(
+                "shipmaster",
+                &format!("project {shown} is not listed in queue file {f}"),
+                &format!(
+                    "shipmaster run --queue takes its slots for a project of the queue file, and no project in {f} has the path {c}"
+                ),
+                &format!(
+                    "add the project to [projects] in {f}, or run shipmaster run without --queue"
+                ),
+            ));
+        };
+        if canonical.to_string_lossy().chars().any(char::is_control) {
+            return Err(Refusal::new(
+                "shipmaster",
+                &format!("project {shown} cannot take slots"),
+                &format!("its path {c} holds a control character, which a slot file cannot record"),
+                "move the project to a path without control characters, or run shipmaster run without --queue",
             ));
         }
-    }
-    let folder = spec.folder();
-    let d = show(&folder);
-    let why = {
-        match shipmaster_platform::create_private_dir(&folder) {
-            Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
-                Some(format!("cannot create {d}: {error}"))
+        // Item 163: another file's queue plans the project; probed before the folder is made.
+        // A free lock, a text shipmaster did not write and a lock that cannot be read go on.
+        if let Ok(common_dir) = GitCli::new(&canonical).common_dir() {
+            let lock = ProjectQueueLockFile::new(&common_dir);
+            if let Ok(Some(other)) = lock.held_by_other(spec.file())
+                && other.pid().is_some()
+            {
+                return Err(project_in_other_queue_refusal(
+                    &name,
+                    spec.file(),
+                    &other,
+                    &lock.path(),
+                ));
             }
-            _ => match std::fs::symlink_metadata(&folder) {
-                Ok(meta) if meta.file_type().is_symlink() => Some(format!("{d} is a symlink")),
-                Ok(meta) if meta.is_dir() => None,
-                Ok(_) => Some(format!("{d} is not a folder")),
-                Err(error) => Some(format!("cannot read {d}: {error}")),
-            },
         }
-    };
-    if let Some(why) = why {
-        return Err(Refusal::new(
-            "shipmaster",
-            &format!("queue folder {d} cannot be used"),
-            &why,
-            &format!(
-                "make {d} a folder shipmaster can write, or run shipmaster run without --queue"
-            ),
-        ));
-    }
+        let folder = spec.folder();
+        let d = show(&folder);
+        let why = {
+            match shipmaster_platform::create_private_dir(&folder) {
+                Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
+                    Some(format!("cannot create {d}: {error}"))
+                }
+                _ => match std::fs::symlink_metadata(&folder) {
+                    Ok(meta) if meta.file_type().is_symlink() => Some(format!("{d} is a symlink")),
+                    Ok(meta) if meta.is_dir() => None,
+                    Ok(_) => Some(format!("{d} is not a folder")),
+                    Err(error) => Some(format!("cannot read {d}: {error}")),
+                },
+            }
+        };
+        if let Some(why) = why {
+            return Err(Refusal::new(
+                "shipmaster",
+                &format!("queue folder {d} cannot be used"),
+                &why,
+                &format!(
+                    "make {d} a folder shipmaster can write, or run shipmaster run without --queue"
+                ),
+            ));
+        }
+        Ok((name, canonical))
+    })();
+    let (name, canonical) = checked.map_err(|refusal| crate::read::or_imported(&spec, refusal))?;
     Ok((spec, name, canonical))
 }
 

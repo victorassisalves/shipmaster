@@ -143,36 +143,9 @@ fn tail_start(file: &fs::File, len: u64) -> std::io::Result<u64> {
     Ok(0)
 }
 
-impl PendingAnswerStore for AnswerFiles {
-    fn answers(&self) -> Result<Vec<PendingAnswer>, ToolError> {
-        let path = self.path();
-        let shown = path.display();
-        let cannot_read = |e: std::io::Error| failed(format!("cannot read {shown}: {e}"));
-        // `O_NONBLOCK`: a FIFO opened for reading never makes the reader wait.
-        let non_blocking = OpenFlags {
-            non_blocking: true,
-            ..OpenFlags::default()
-        };
-        let file =
-            match shipmaster_platform::open(OpenOptions::new().read(true), &path, non_blocking) {
-                Ok(file) => file,
-                Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-                Err(e) => return Err(cannot_read(e)),
-            };
-        match file.metadata() {
-            Ok(meta) if meta.file_type().is_file() => {}
-            Ok(_) => return Err(failed(format!("{shown} is not a regular file"))),
-            Err(e) => return Err(cannot_read(e)),
-        }
-        let mut bytes = Vec::new();
-        (&file).read_to_end(&mut bytes).map_err(cannot_read)?;
-        let mut lines: Vec<&[u8]> = bytes.split(|b| *b == b'\n').collect();
-        // The part after the last `\n` has no `\n`: it is not read.
-        lines.pop();
-        Ok(lines.into_iter().filter_map(answer).collect())
-    }
-
-    fn append(&self, answer: &PendingAnswer) -> Result<(), ToolError> {
+impl AnswerFiles {
+    /// `answers.jsonl` opened to append, made when missing with its folder, and locked.
+    fn open_locked(&self) -> Result<fs::File, ToolError> {
         let folder = &self.folder;
         match shipmaster_platform::create_private_dir(folder) {
             Ok(()) => {}
@@ -229,6 +202,50 @@ impl PendingAnswerStore for AnswerFiles {
                 return Err(failed(format!("cannot lock {shown}: {e}")));
             }
         }
+        Ok(file)
+    }
+}
+
+impl PendingAnswerStore for AnswerFiles {
+    fn answers(&self) -> Result<Vec<PendingAnswer>, ToolError> {
+        let path = self.path();
+        let shown = path.display();
+        let cannot_read = |e: std::io::Error| failed(format!("cannot read {shown}: {e}"));
+        // `O_NONBLOCK`: a FIFO opened for reading never makes the reader wait.
+        let non_blocking = OpenFlags {
+            non_blocking: true,
+            ..OpenFlags::default()
+        };
+        let file =
+            match shipmaster_platform::open(OpenOptions::new().read(true), &path, non_blocking) {
+                Ok(file) => file,
+                Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+                Err(e) => return Err(cannot_read(e)),
+            };
+        match file.metadata() {
+            Ok(meta) if meta.file_type().is_file() => {}
+            Ok(_) => return Err(failed(format!("{shown} is not a regular file"))),
+            Err(e) => return Err(cannot_read(e)),
+        }
+        let mut bytes = Vec::new();
+        (&file).read_to_end(&mut bytes).map_err(cannot_read)?;
+        let mut lines: Vec<&[u8]> = bytes.split(|b| *b == b'\n').collect();
+        // The part after the last `\n` has no `\n`: it is not read.
+        lines.pop();
+        Ok(lines.into_iter().filter_map(answer).collect())
+    }
+
+    fn append(&self, answer: &PendingAnswer) -> Result<(), ToolError> {
+        // Item 164: an import that began since the command's first look ends the append,
+        // after the lock is taken and before anything is written.
+        let imported = || crate::imported_folder(&self.folder);
+        let file = self.open_locked().map_err(|e| imported().unwrap_or(e))?;
+        if let Some(refused) = imported() {
+            let _ = file.unlock();
+            return Err(refused);
+        }
+        let path = self.path();
+        let shown = path.display();
         let cannot_write = |e: std::io::Error| failed(format!("cannot write {shown}: {e}"));
         let mut before = None;
         let written = (|| -> std::io::Result<()> {

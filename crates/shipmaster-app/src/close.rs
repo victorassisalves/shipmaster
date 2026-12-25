@@ -87,6 +87,10 @@ pub fn close(
     let common_dir = git
         .common_dir()
         .map_err(|e| close_write_refusal(project, &e))?;
+    // Item 164: the second look, just before the first row; `close` takes no queue lock.
+    if let Some(refusal) = crate::read::imported(&spec) {
+        return Err(refusal);
+    }
     let written = match journal.append_closed(&common_dir, &rows) {
         Ok(ClosedAppend::Written(written)) => written,
         Ok(ClosedAppend::Changed(changed)) => {
