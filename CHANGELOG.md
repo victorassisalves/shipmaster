@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.0](https://github.com/victorassisalves/shipmaster/compare/shipmaster-v0.53.0...shipmaster-v0.54.0) (2026-12-25)
+
+
+### Features
+
+* item 164, An imported queue file is refused ([#266](https://github.com/victorassisalves/shipmaster/issues/266)) ([bef036c](https://github.com/victorassisalves/shipmaster/commit/bef036c3972c46aa94a74b242305631022004094))
+
 ## [0.53.0](https://github.com/victorassisalves/shipmaster/compare/shipmaster-v0.52.0...shipmaster-v0.53.0) (2026-12-25)
 
 
