@@ -20,8 +20,8 @@ Status: draft by Claude, 2026-12-23. The pre-RED gate ran the same day in a scra
 - choice 1: ADR-018's open question (h) was answered by the owner on 2026-12-21, as recommended: a lock per project in its git common dir. This item opens three small questions, decided below by the owner's standing rule. Where the ADR leaves a detail open, the orchestrating session decided it below, under the owner's standing delegation for the orq items; a later item can change each one.
 - choice 2: the lock is `<G>/orq/queue-project.lock`, where `<G>` is what `git rev-parse --path-format=absolute --git-common-dir` prints in the project's path, as the journal's. The folder `orq` is made with mode 0700 when it is missing and the file with mode 0600; a link in place of the file is refused, as for `queue.lock` (item 030). Only `shipmaster queue` writes it. `status`, its readers and `run` only probe it, with one try of a shared lock let go at once, and create nothing. A project with no git common dir has no lock and takes none; it cannot be read, as today.
 - choice 3: the text is one JSON line, `{"v":1,"file":"<canonical path>","project":"<name>","pid":<pid>,"since":"<time>"}`, in any key order. `file` is the queue file's canonical path, the one the queue reader gives (`QueueSpec::file()`), so a relative and an absolute spelling of one file name the same file. `project` is the project's name in that file; ADR-018 names the file, the pid and the time only (open decision (a)). The text is kept after the lock is let go, as `queue.lock`'s is; the next take rewrites it whole.
-- choice 4: the takes. Each plan of the loop first lets go of each project its file no longer names, then tries the lock of each project its file names and the queue does not hold: the projects of the first plan, a project added since, and one that another queue held at the last plan (open decision (b)). A queue whose startable entries all wait for another queue ends as it does today when nothing it started runs and no item lock of its own file is held: its `done` line, or `done (--once)` (open decision (c)).
-- choice 5: a take. It tries the lock. A holder that only reads (a `status` probe) is tried again, 20 times 50 ms apart. A holder that keeps it is another queue: its file and pid, or, when its text is not a line shipmaster wrote, the lock's own path and no pid. Once taken, when the kept text names another file, the take lists that file's held item locks, `<file>.orq/items/<project>-<id>.lock`, with item 030's listing, and keeps those whose project is exactly the text's `project` (so `p1-2-901.lock` is not an item of `p1`). If one is held, it lets the lock go without writing and gives that file and the kept pid. A listing that fails is an error. Else it writes its text and keeps the lock until the project leaves the file or the queue ends. A second name of the same file for the same repository finds the lock held by this process under this file, and counts as held.
+- choice 4: the takes. Each plan of the loop first lets go of each project its file no longer names, or names with another `path` than the one it was taken for, then tries the lock of each project its file names and the queue does not hold: the projects of the first plan, a project added since, and one that another queue held at the last plan (open decision (b)). A queue whose startable entries all wait for another queue ends as it does today when nothing it started runs and no item lock of its own file is held: its `done` line, or `done (--once)` (open decision (c)).
+- choice 5: a take. It tries the lock. A holder that only reads (a `status` probe) is tried again, 20 times 50 ms apart. A holder that keeps it is another queue: its file and pid, or, when its text is not a line shipmaster wrote, the lock's own path and no pid. Once taken, when the kept text names another file, or this file under another project name (the project was renamed in it), the take lists the named file's held item locks, `<file>.orq/items/<project>-<id>.lock`, with item 030's listing, and keeps those whose project is exactly the text's `project` (so `p1-2-901.lock` is not an item of `p1`). If one is held, it lets the lock go without writing and gives that file and the kept pid. A listing that fails is an error. Else it writes its text and keeps the lock until the project leaves the file or the queue ends. So after a rename the project's Now entries wait, naming this file, until the children of its old name end; the text keeps the old name until then, and other files keep waiting too. A second name of the same file for the same repository finds the lock held by this process under this file, and counts as held.
 - choice 6: the plan. A Now entry of a project another queue runs waits with `OtherQueue` right after the rule of item 135 (not in Now) and before `started already`, the discovery card, the stale base, the areas and the limits. So a fresh entry and a resumed one wait alike; an entry that runs, is done or waits for a person keeps its state; an entry in Next or Later keeps `not in Now`; the entries of the other projects are planned as today. The loop applies its own takes to the facts it gathers, so it never starts in a project whose take gave another queue, whatever the gather read.
 - choice 7: the reason. In `status` and `queue`, `waits: another shipmaster queue runs this project: <file> (pid <pid>)`, or `...: <lock path>` with no pid (choice 5). In `status --json` the entry's `reason` is `other_queue`, with `holder` and `area` null and the same `text`. `queue` prints it as the wait line of item 036, once per change, as an area wait. A lock that cannot be taken is the project's problem, as for a project that cannot be read (item 030): `shipmaster queue: project <p> cannot be read: its queue lock cannot be taken: <why>; nothing fresh starts while it cannot`. In `status`, a lock that cannot be read makes the project unread: `its queue lock cannot be read: <why>`.
 - choice 8: the read of `status`. The project waits when the lock is held and its text names another file than the one `status` reads, or when it is free, its text names another file, and that file's item locks of the text's project are held (choice 5). A listing of that file's item locks that fails is an error here too. `pending` and `wait` read the same view; `wait` treats the reason as any other wait it does not know (L3). `watch` and `item ready` do not read this lock, and do not change.
@@ -209,7 +209,7 @@ Unchanged: `shipmaster queue` and `start` given one file and no other queue on i
 
 ## Acceptance criteria (countable)
 
-The cases are 1 to 20. Cases 1 to 18 are new; 19 and 20 are locked places changed in place.
+The cases are 1 to 22. Cases 1 to 18 are new; 19 and 20 are locked places changed in place; 21 and 22 are new and came with a second RED on the item's branch, after the review of PR 264 (Second RED).
 
 In `crates/shipmaster-cli/tests/project_queue_lock.rs` (new):
 
@@ -244,6 +244,15 @@ Changed in place:
 19. `crates/shipmaster-core/tests/refusal_kinds.rs`, `every_kind_has_its_frozen_name`: `project_in_other_queue` after `installation_queue_missing`, and 36 kinds. Fails at RED: 35.
 20. `crates/shipmaster-cli/tests/fixtures/write_set.rs`: the queue lane's write set gains `<project>/.git/orq/queue-project.lock` (choice 13). Its three locked users in `queue_symlinked_refs.rs` pass at RED, and fail at the GREEN without it (fact 1).
 
+### Second RED (2026-12-25)
+
+The review of PR 264 found two gaps that this file did not state: a project whose `path` changes kept the old repository's lock, and a project renamed in its file lost the protection of the children of its old name. The first was fixed on the branch with no test; the second needs the rule added to choice 5. The review also found that two tests of the journal adapter's file can share a folder when they run as threads of one process.
+
+21. `a_renamed_project_waits_for_the_children_of_its_old_name`, in `crates/shipmaster-adapter-journal/tests/project_queue_lock.rs`: a kept text naming A and `old`, with A's item lock `old-901` held: a take for `new` in A gives another queue, A with the kept pid, and leaves the lock free and the text byte for byte; `other_queue` for B still gives A; a take for `old` in A passes; an item lock of `new` or of a third project does not hold it. Once `old-901` is let go, the take for `new` passes and writes `new`. A listing that fails is an error that leaves the lock free and the text as it was. Fails before its GREEN: the take passes at once.
+22. `a_project_whose_path_changes_lets_go_of_the_old_lock_and_takes_the_new`, in `crates/shipmaster-core/tests/queue_project_lock.rs`: the 30 s read gives `p1` another `path`: `p1` is let go after that read, then taken again with the new path, both before that plan's gather. Passes at this RED (a control: the fix is on the branch).
+
+In the same RED, `Fixture::new` of the journal adapter's test file gives each test a folder of its own: a counter of the process in the name, and `fs::create_dir`, which fails on a folder that exists. The interface does not change.
+
 ### Locked cases
 
 The gate ran the whole workspace at the RED and at the GREEN (facts 2 and 3); only cases 19 and 20 of the older files changed, in place. Near this item, and as they are: `queue*.rs`, `status*.rs`, `pending*.rs`, `wait.rs`, `run_queue.rs`, `run_item_lock*.rs`, `run_refusal_writes_nothing.rs`, `find_queue_file.rs`, `installation_queue.rs`, `installation_commands.rs`, `item_ready.rs`, `json_names.rs`, `json_errors.rs`, `json_snapshots.rs` and `session_guard_names.rs` of the CLI; `queue_loop*.rs`, `queue_wait_lines.rs`, `queue_plan*.rs`, `queue_stale_base.rs`, `queue_stop.rs`, `status_view.rs`, `wait.rs` and `refusal_kinds.rs`' other cases of the core; `queue_lock.rs`, `queue_lock_probe.rs`, `item_lock_list.rs` and `queue_edit_lock.rs` of the journal adapter; the arch tests.
@@ -252,8 +261,8 @@ The gate ran the whole workspace at the RED and at the GREEN (facts 2 and 3); on
 |---|---|
 | Two queue files on one project | 1, 4, 8 |
 | The lock's text, canonical path and name | 2, 15 |
-| The other file's children | 3, 16 |
-| Taken at the start, for an added project, at each plan; let go | 7, 9, 10, 11 |
+| The other file's children, and those of an old name | 3, 16, 21 |
+| Taken at the start, for an added project, at each plan, for a changed path; let go | 7, 9, 10, 11, 22 |
 | Only that project waits | 4, 8, 13 |
 | A lock that cannot be taken or read; a holder that wrote no line of shipmaster's | 4, 5, 12, 16, 17 |
 | Control characters in the reason and the refusal | 13, 14 |
@@ -277,7 +286,7 @@ The gate ran the whole workspace at the RED and at the GREEN (facts 2 and 3); on
 
 - Anchor: 407ec9e
 - Result: passed
-- Cases: 20
+- Cases: 22
 - Product lines: 498
 - Adversarial check: 407ec9e
 
@@ -287,7 +296,7 @@ On 407ec9e, the RED commit failed 18 of the 20 cases, each for the reason its ro
 
 ## Expected size
 
-20 cases: 18 new and 2 changed in place; 1 of the new ones is a control. The cap is 24. At RED, 18 fail.
+22 cases: 20 new and 2 changed in place; 2 of the new ones are controls. The cap is 24. At the first RED, 18 fail; at the second, 1. The pre-RED gate ran cases 1 to 20 only.
 
 Product lines, measured against main at 79a71f4, without tests and docs: 498 added and 37 removed (fact 5), 677 at the factor 1.36. Tests: 1,353 lines in three new files (535, 562 and 256), and 6 added and 1 removed lines in two older files. Docs: 4 changed lines in three files.
 
