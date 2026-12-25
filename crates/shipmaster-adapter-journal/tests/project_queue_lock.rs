@@ -7,20 +7,25 @@ use std::{
     fs::{self, File, OpenOptions},
     os::unix::fs::{PermissionsExt, symlink},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {
-        let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
-            "163-journal-{}-{}",
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let parent = Path::new(env!("CARGO_TARGET_TMPDIR"));
+        fs::create_dir_all(parent).unwrap();
+        let path = parent.join(format!(
+            "163-journal-{}-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
-                .as_nanos()
+                .as_nanos(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        fs::create_dir_all(&path).unwrap();
+        fs::create_dir(&path).unwrap();
         Self(path.canonicalize().unwrap())
     }
     fn lock(&self) -> ProjectQueueLockFile {
@@ -253,4 +258,46 @@ fn a_link_in_place_of_the_lock_or_its_folder_is_refused() {
     symlink(&folder, f.0.join("orq")).unwrap();
     assert!(f.lock().take("p1", &a, t()).is_err());
     assert!(fs::read_dir(folder).unwrap().next().is_none());
+}
+
+#[test]
+fn a_renamed_project_waits_for_the_children_of_its_old_name() {
+    let f = Fixture::new();
+    let a = f.file("a.toml");
+    fs::write(&a, "").unwrap();
+    let a = a.canonicalize().unwrap();
+    let b = f.file("b.toml");
+    let lock = f.lock();
+    let bytes = f.write(&a, "old", 77);
+    let child = f.item(&a, "old-901");
+    let renamed_child = f.item(&a, "new-902");
+    let unrelated = f.item(&a, "third-903");
+
+    other(lock.take("new", &a, t()).unwrap(), &a, Some(77));
+    free(&f.path());
+    assert_eq!(fs::read(f.path()).unwrap(), bytes);
+    assert_eq!(lock.held_by_other(&a).unwrap(), None);
+    assert_eq!(
+        f.read(&b),
+        Some(OtherQueue::new(a.to_str().unwrap(), Some(77)))
+    );
+    drop(taken(lock.take("old", &a, t()).unwrap()));
+
+    // Restore the kept line after the old name's successful take rewrote it.
+    f.write(&a, "old", 77);
+    drop(child);
+    drop(taken(lock.take("new", &a, t()).unwrap()));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&fs::read(f.path()).unwrap()).unwrap()["project"],
+        "new"
+    );
+    drop((renamed_child, unrelated));
+
+    let items = PathBuf::from(format!("{}.orq/items", a.display()));
+    fs::remove_dir_all(&items).unwrap();
+    fs::write(&items, "not a folder").unwrap();
+    let bytes = f.write(&a, "old", 77);
+    assert!(lock.take("new", &a, t()).is_err());
+    free(&f.path());
+    assert_eq!(fs::read(f.path()).unwrap(), bytes);
 }

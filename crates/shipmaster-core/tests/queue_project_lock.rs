@@ -172,6 +172,12 @@ impl ProjectQueueLock for Fixture {
         assert_eq!(since, t());
         let name = project.name().to_owned();
         self.note(format!("take {name} {}", self.now()));
+        let path = project.path().unwrap().to_path_buf();
+        self.note(format!(
+            "take-path {name} {} {}",
+            path.display(),
+            self.now()
+        ));
         if name == "p1" && self.fail {
             return Err(ToolError::Failed {
                 what: "project queue lock".into(),
@@ -188,6 +194,8 @@ impl ProjectQueueLock for Fixture {
                 let mut s = shared.lock().unwrap();
                 let n = s.now;
                 s.calls.push(format!("release {name} {n}"));
+                s.calls
+                    .push(format!("release-path {name} {} {n}", path.display()));
             }),
         )))
     }
@@ -461,4 +469,28 @@ fn the_run_refusal_names_the_other_queue_with_its_code_and_args() {
             );
         }
     }
+}
+
+#[test]
+fn a_project_whose_path_changes_lets_go_of_the_old_lock_and_takes_the_new() {
+    let mut f = Fixture::new(&["p1"]);
+    f.changed = Some(QueueSpec::new(
+        Path::new(FILE),
+        f.initial.entries(),
+        &[QueueProject::new("p1", 4).with_path(Path::new("/w/moved-p1"))],
+        f.initial.limits(),
+        &[],
+    ));
+    f.hold_until = 30000;
+    f.run(false);
+    let log = f.logs();
+    assert_eq!(f.takes("p1"), ["take p1 0", "take p1 30000"]);
+    assert!(log.contains(&"take-path p1 /w/p1 0".to_string()), "{log:?}");
+    let read = position(&log, "read 30000");
+    let release = position(&log, "release-path p1 /w/p1 30000");
+    let take = position(&log, "take-path p1 /w/moved-p1 30000");
+    let gather = position(&log, "gather 30000");
+    assert!(read < release, "{log:?}");
+    assert!(release < take, "{log:?}");
+    assert!(take < gather, "{log:?}");
 }
