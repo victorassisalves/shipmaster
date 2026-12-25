@@ -162,10 +162,13 @@ impl ProjectQueueLockFile {
                     _ => Ok(None),
                 }
             }
-            Err(TryLockError::WouldBlock) => {
-                drop(lock);
-                self.held_by_other(file)
-            }
+            // Held by a queue at this try: its text decides, read on this descriptor. A
+            // second try could find it released by a queue whose children still run.
+            Err(TryLockError::WouldBlock) => Ok(match text_of(&lock) {
+                Some(h) if h.file == name(file) => None,
+                Some(h) => Some(h.other()),
+                None => Some(OtherQueue::new(&name(&self.path()), None)),
+            }),
             Err(TryLockError::Error(e)) => Err(failed(crate::queue_lock::failed(format!(
                 "cannot read {}: {e}",
                 self.path().display()
